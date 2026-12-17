@@ -1,0 +1,47 @@
+plugins { id 'com.android.application' }
+
+// The shell's own version. Bump APK_VERSION only when the Android code in this
+// folder changes; game updates do not need a new APK.
+def APK_VERSION = 1
+def GAME_BASE = System.getenv("GAME_BASE_URL") ?: ""
+
+android {
+    namespace 'com.luodeng.huimen'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.luodeng.huimen'
+        minSdk 24
+        targetSdk 35
+        versionCode APK_VERSION
+        versionName "1." + APK_VERSION
+        buildConfigField "String", "UPDATE_BASE", "\"" + GAME_BASE + "\""
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        release {
+            def ks = System.getenv("KEYSTORE_FILE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv("KEYSTORE_FILE") ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    // The game is copied in by the build workflow; the webp art is already compressed.
+    androidResources { noCompress += ['webp'] }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}

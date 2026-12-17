@@ -1,0 +1,79 @@
+name: build
+
+# Every push to main builds a new APK with the game inside, and publishes a release
+# holding luodeng.apk, game.zip and version.json. Installed apps read version.json
+# from the latest release on start and download game.zip when it is newer.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Put the game into the app
+        run: |
+          N=${{ github.run_number }}
+          mkdir -p app/src/main/assets
+          rm -rf app/src/main/assets/game
+          cp -r game app/src/main/assets/game
+          echo "$N" > app/src/main/assets/game/version.txt
+          (cd game && zip -qr ../game.zip .)
+          echo "GAME_VERSION=$N" >> $GITHUB_ENV
+          echo "APK_VERSION=$(grep -oP 'def APK_VERSION = \K[0-9]+' app/build.gradle)" >> $GITHUB_ENV
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> $GITHUB_ENV
+          fi
+
+      - name: Build APK
+        env:
+          GAME_BASE_URL: https://github.com/${{ github.repository }}/releases/latest/download
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          gradle :app:assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk luodeng.apk
+
+      - name: Write version.json
+        run: |
+          R=https://github.com/${{ github.repository }}/releases
+          cat > version.json <<JSON
+          {"game": $GAME_VERSION, "zip": "$R/download/v$GAME_VERSION/game.zip", "apk": $APK_VERSION, "apkUrl": "$R/latest/download/luodeng.apk"}
+          JSON
+          cat version.json
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          gh release create "v$GAME_VERSION" luodeng.apk game.zip version.json \
+            --repo "${{ github.repository }}" \
+            --title "落灯：回门 第 $GAME_VERSION 版" \
+            --notes "${NOTES:-更新}" \
+            --latest
