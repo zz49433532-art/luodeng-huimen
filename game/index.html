@@ -334,6 +334,14 @@ body.cut #errand{opacity:0}
 /* title: 落灯：回门 (the second half in the bride's red) */
 h1{white-space:nowrap}
 h1 .h1r{font-size:.62em;color:#c8463a;text-shadow:0 0 18px rgba(200,70,58,.35);letter-spacing:.04em}
+
+/* v13: frame counter and the two switches */
+#fps{position:absolute;right:8px;bottom:6px;z-index:66;pointer-events:none;font:11px/1.2 ui-monospace,Menlo,Consolas,monospace;color:#e9dfc4;opacity:.62;text-shadow:0 1px 0 #000,0 0 4px #000;white-space:nowrap}
+.setrow{margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.prev.set{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#hurt{box-shadow:none;will-change:opacity;background:radial-gradient(ellipse at center,rgba(190,30,20,0) 50%,rgba(190,30,20,.4) 82%,rgba(190,30,20,.78) 100%)}
+.prev.set.top{margin-top:0;padding-top:0;border-top:0;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid rgba(241,223,174,.18)}
+img.sm{image-rendering:auto!important}
 </style>
 </head>
 <body>
@@ -362,6 +370,7 @@ h1 .h1r{font-size:.62em;color:#c8463a;text-shadow:0 0 18px rgba(200,70,58,.35);l
   <div id="portrait"><img id="portraitImg" alt=""></div>
   <div id="bubbles"></div>
   <div id="fade"></div>
+  <div id="fps"></div>
   <div id="comic"></div>
   <div id="caption"></div>
   <div id="cutTip">点一下或按空格继续</div>
@@ -401,6 +410,7 @@ h1 .h1r{font-size:.62em;color:#c8463a;text-shadow:0 0 18px rgba(200,70,58,.35);l
       <h2>歇一口气</h2>
       <div class="hint">夜还长</div>
       <button class="btn" id="resumeBtn">继续守夜</button>
+      <div class="setrow"><button class="sbtn" data-act="fps"></button><button class="sbtn" data-act="qmode"></button></div>
     </div>
   </div>
 
@@ -436,7 +446,7 @@ const dark = document.createElement('canvas'), dctx = dark.getContext('2d');
 const PI = Math.PI, TAU = PI * 2;
 let VW = 320, VH = 200, SC = 3;
 
-let SCENE = 'night', DPR = 1, RS = 3, QCAP = 2;   // RS = canvas pixels per game unit (SC is CSS pixels per game unit)
+let SCENE = 'night', DPR = 1, RS = 3, QCAP = qStart();   // RS = canvas pixels per game unit (SC is CSS pixels per game unit)
 function shopArea() { return { w: innerWidth, h: innerHeight }; }
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -1078,9 +1088,7 @@ const EM = {};
 const DIG = ['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001',
              '111100111001111','111100111101111','111001001001001','111101111101111','111101111001111'];
 function drawNum(n, x, y, color) {
-  const s = String(Math.max(0, Math.round(n)));
-  ctx.font = '700 7px "Noto Serif SC", serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-  ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(5,6,10,.85)'; ctx.strokeText(s, x, y + 5); ctx.fillStyle = color; ctx.fillText(s, x, y + 5);
+  drawDigits(String(Math.max(0, Math.round(n))), x, y + 2.6, 7, color);
 }
 function spr(sp, x, y, flip, flash) {
   const img = flash ? sp.f : sp.c;
@@ -1533,16 +1541,9 @@ function render() {
 
   // town gate, loot, story ghost
   if (!painted('gate')) spr(SPR.gate, GATE.x - camx, GATE.y - camy + 4, false, false);
-  for (const l of g.loot) spr(SPR[l.kind], l.x - camx, l.y - camy + 3 + (Math.sin(now * 5 + l.seed) > 0 ? 0 : 1), false, false);
+  drawLoot(g, camx, camy, now);
   if (g.npc && !g.npc.gone) { const K = painted('kid'); if (K) scenery.push({ prop: K, x: g.npc.x, y: g.npc.y, bobY: Math.sin(now * 3) * 1.5 - 3, flip: false }); else spr(SPR.kidS, g.npc.x - camx, g.npc.y - camy - 3 + Math.sin(now * 3) * 1.5, false, false); }
   // pickups
-  for (const d of g.drops) { const y = d.y - camy + Math.sin(now * 4 + d.x) * 1.5; if (d.t > 34 && ((now * 8) | 0) % 2) continue; spr(SPR.peach, d.x - camx, y + 3, false, false); }
-  for (const m of g.gems) {
-    const gx = m.x - camx, gy = m.y - camy + Math.sin(now * 6 + m.seed) * .8, r = m.v >= 3 ? 2.5 : 1.6;   // soul wisps
-    ctx.fillStyle = 'rgba(120,200,255,.28)'; ctx.beginPath(); ctx.arc(gx, gy, r * 2.1, 0, TAU); ctx.fill();
-    ctx.fillStyle = m.v >= 3 ? '#eafcff' : '#a8e2ff'; ctx.beginPath(); ctx.arc(gx, gy, r, 0, TAU); ctx.fill();
-  }
-
   // entities sorted by y
   const list = g.enemies.slice(); if (!g.hideP) list.push(p);
   for (const a of CS.actors) list.push(a);
@@ -1563,7 +1564,7 @@ function render() {
       let yy = sy - e.z;
       if (P) {
         if (e.type === 'ghost' || e.spr === 'bride') { yy += Math.sin(now * 3 + e.seed) * 1.5 - 2; ctx.globalAlpha = .9; }
-        else { ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(sx, sy, P.w * .36, 2.2, 0, 0, TAU); ctx.fill(); }
+        else { const S = pk('shadow'); ctx.imageSmoothingEnabled = true; ctx.drawImage(S.c, sx - P.w * .42, sy - 2.5, P.w * .84, 5); }
         drawPainted(P, sx, yy + 1, e.face < 0, e.flash > 0, e.type === 'paper' ? Math.sin(now * 9 + e.seed) * .12 : 0);
         ctx.globalAlpha = 1;
       } else {
@@ -1596,12 +1597,11 @@ function render() {
   }
   for (const s of g.shots) {
     ctx.save(); ctx.translate(Math.round(s.x - camx), Math.round(s.y - camy)); ctx.rotate(s.ang);
-    ctx.fillStyle = '#0b0d14'; ctx.fillRect(-4, -2, 8, 4);
-    ctx.fillStyle = '#ffd866'; ctx.fillRect(-3, -1, 6, 2);
-    ctx.fillStyle = '#c23b2e'; ctx.fillRect(-1, -1, 2, 2);
+    stamp('fu', 0, 0, false);
     ctx.restore();
   }
-  for (const q of g.parts) {
+  for (let qi = 0; qi < g.parts.length; qi++) {
+    const q = g.parts[qi]; if (LOWFX && (qi & 1)) continue;
     ctx.globalAlpha = Math.max(0, 1 - q.t / q.life); ctx.fillStyle = q.col;
     ctx.fillRect(Math.round(q.x - camx), Math.round(q.y - camy), q.size, q.size);
   }
@@ -1624,14 +1624,18 @@ function render() {
       const gr = a.glow * (1 + .03 * Math.sin(now * 9 + a.seed)) * Math.min(1, a.alpha * 1.7);
       for (const [k, al] of rings) { dctx.fillStyle = 'rgba(0,0,0,' + al + ')'; dctx.beginPath(); dctx.arc(a.x - camx, a.y - camy - 8 - a.z, gr * k, 0, TAU); dctx.fill(); }
     }
-    dctx.fillStyle = 'rgba(0,0,0,.45)';
-    for (const m of g.gems) { dctx.beginPath(); dctx.arc(m.x - camx, m.y - camy, 5, 0, TAU); dctx.fill(); }
-    for (const l of g.loot) { dctx.beginPath(); dctx.arc(l.x - camx, l.y - camy, 4, 0, TAU); dctx.fill(); }
-    dctx.beginPath(); dctx.arc(GATE.x - camx, GATE.y - camy - 4, 22, 0, TAU); dctx.fill();
-    if (g.npc && !g.npc.gone) { dctx.beginPath(); dctx.arc(g.npc.x - camx, g.npc.y - camy - 12, 17, 0, TAU); dctx.fill(); }
-    for (const e of g.enemies) if (e.type === 'ghost') { dctx.beginPath(); dctx.arc(e.x - camx, e.y - camy - 15, 13, 0, TAU); dctx.fill(); }
-    dctx.fillStyle = 'rgba(0,0,0,.6)';
-    for (const s of g.shots) { dctx.beginPath(); dctx.arc(s.x - camx, s.y - camy, 11, 0, TAU); dctx.fill(); }
+    const hole = (x, y, r) => { dctx.moveTo(x + r, y); dctx.arc(x, y, r, 0, TAU); };
+    dctx.fillStyle = 'rgba(0,0,0,.45)'; dctx.beginPath();
+    for (const l of g.loot) hole(l.x - camx, l.y - camy, 4.5);
+    for (const d of g.drops) hole(d.x - camx, d.y - camy - 3, 6);
+    if (g.npc && !g.npc.gone) hole(g.npc.x - camx, g.npc.y - camy - 12, 17);
+    for (const e of g.enemies) if (e.type === 'ghost') hole(e.x - camx, e.y - camy - 15, 13);
+    hole(GATE.x - camx, GATE.y - camy - 8, 38);
+    dctx.fill();
+    dctx.beginPath(); hole(GATE.x - camx, GATE.y - camy - 10, 25); dctx.fill();
+    dctx.fillStyle = 'rgba(0,0,0,.6)'; dctx.beginPath();
+    for (const s of g.shots) hole(s.x - camx, s.y - camy, 11);
+    dctx.fill();
     for (const f of g.fx) if (f.type === 'ring') { dctx.fillStyle = 'rgba(0,0,0,' + (.45 * (1 - f.t / f.life)) + ')'; dctx.beginPath(); dctx.arc(p.x - camx, p.y - camy, f.r, 0, TAU); dctx.fill(); }
     ctx.imageSmoothingEnabled = true; ctx.drawImage(dark, 0, 0, VW, VH); ctx.imageSmoothingEnabled = false;
     for (const a of CS.actors) if (a.glow >= 26 && a.alpha >= 1) {
@@ -1640,7 +1644,7 @@ function render() {
       ctx.globalCompositeOperation = 'source-over';
     }
     // warm tint near the lantern
-    if (lost > 0 && !g.hideP) {
+    if (lost > 0 && !g.hideP && !LOWFX) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = 'rgba(255,140,40,.05)'; ctx.beginPath(); ctx.arc(lx, ly, R * .95, 0, TAU); ctx.fill();
       ctx.fillStyle = 'rgba(255,170,60,.07)'; ctx.beginPath(); ctx.arc(lx, ly, R * .5, 0, TAU); ctx.fill();
@@ -1650,6 +1654,7 @@ function render() {
   if (dawn > 0) { ctx.fillStyle = 'rgba(255,196,120,' + (.16 * dawn) + ')'; ctx.fillRect(0, 0, VW, VH); }
 
   // things that glow in the dark
+  drawSouls(g, camx, camy, now);
   for (const e of g.enemies) {
     const sx = e.x - camx, sy = e.y - camy - e.z;
     if (sx < -30 || sx > VW + 30 || sy < -10 || sy > VH + 50) continue;
@@ -1664,17 +1669,7 @@ function render() {
   }
   for (const a of CS.actors) if (a._f && a.alpha > .3) { if (a._f.im) { if (a.key && CH[a.key].float) { ctx.globalAlpha = .5 * a.alpha; drawPainted(a._f, a._sx, a._yy + 1, a._flip, false, 0); ctx.globalAlpha = 1; } } else if (a._f.glow.length) glowSpr(a._f, a._sx, a._yy, a.face < 0); }
   if (g.state === 'play' || g.state === 'levelup' || g.state === 'paused') {
-    const arrow = (tx, ty, col) => {
-      const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy); if (d < 64) return;
-      const ux = dx / d, uy = dy / d, bx = p.x - camx, by = p.y - 7 - camy;
-      ctx.fillStyle = col;
-      ctx.fillRect(Math.round(bx + ux * 28) - 1, Math.round(by + uy * 28) - 1, 3, 3);
-      ctx.fillRect(Math.round(bx + ux * 34) - 1, Math.round(by + uy * 34) - 1, 2, 2);
-      ctx.fillRect(Math.round(bx + ux * 39), Math.round(by + uy * 39), 1, 1);
-    };
-    arrow(GATE.x, GATE.y, '#d8b25a');
-    if (g.npc && !g.npc.gone) arrow(g.npc.x, g.npc.y, '#6fc3ff');
-    if (g.soul && g.soul.st === 'wait') arrow(g.soul.a.x, g.soul.a.y, '#bfe6ff');
+    wayMarks(g, now);
     if (g.gateT > 0) {
       const bx = Math.round(p.x - camx) - 10, by = Math.round(p.y - camy) - 24;
       ctx.fillStyle = '#05060a'; ctx.fillRect(bx - 1, by - 1, 22, 4);
@@ -1685,8 +1680,9 @@ function render() {
   drawEmotes();
 
   if (g.state === 'won' || g.state === 'lost') g.dawn += 1 / 60;
-  $('hurt').style.opacity = p.hurt > 0 ? p.hurt.toFixed(2) : 0;
+  const hv = p.hurt > 0 ? p.hurt.toFixed(2) : '0'; if (hv !== HURTV) { HURTV = hv; $('hurt').style.opacity = hv; }
 }
+let HURTV = '0';
 
 /* ---------- HUD + screens ---------- */
 let hudCache = '';
@@ -2102,9 +2098,9 @@ function mkIcon(id, sp, h) {
   const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(sp.c, 0, 0, sp.w, h, 0, 0, sp.w * 3, h * 3);
   return ICON[id] = c.toDataURL();
 }
-const sprIcon = k => mkIcon('s' + k, SPR[k]);
+const sprIcon = k => LOOTKIND[k] ? pkIcon(k) : mkIcon('s' + k, SPR[k]);
 const faceIcon = k => mkIcon('c' + k, CH[k].f[0], 13);
-const img = (src, cls) => '<img class="' + (cls || 'ic') + '" alt="" src="' + src + '">';
+const img = (src, cls) => '<img class="' + (cls || 'ic') + (PKURL[src] ? ' sm' : '') + '" alt="" src="' + src + '">';
 function banish(g, x, y, R) {
   for (const e of g.enemies) if (Math.hypot(e.x - x, e.y - y) < R) { e.dead = true; part(g, e.x, e.y - e.r, e.T.col, 5, 50, .5); }
   g.enemies = g.enemies.filter(e => !e.dead);
@@ -2152,7 +2148,7 @@ const wanted = id => (SAVE.cust || []).reduce((n, c) => n + (c.done ? 0 : c.want
 const lackHtml = c => Object.keys(c.want).filter(k => SAVE.goods[k] < c.want[k]).map(k => GOODS[k].name + ' ×' + (c.want[k] - SAVE.goods[k])).join('、');
 function popHtml() {
   const k = POP.kind, go = (spot, txt, pri) => '<button class="sbtn' + (pri ? ' pri' : '') + '" data-act="goto" data-id="' + spot + '">' + (pri ? KEY('F') : '') + txt + '</button>';
-  if (k === 'help') return '<div class="helpgrid"><b>白天</b><span>' + KEY('W') + KEY('A') + KEY('S') + KEY('D') + ' 或方向键走动，也可以直接点地板</span><b></b><span>走到客人、案台、货架、墙上的灯、门的旁边，按 ' + KEY('F') + ' 或点一下</span><b></b><span>单子打开后：' + KEY('F') + ' 是红色按钮，' + KEY('1') + '–' + KEY('4') + ' 选第几行，' + KEY('Esc') + ' 关上</span>' +
+  if (k === 'help') return '<div class="prev set top"><b>画面</b>' + setBtnsHtml() + '<span>卡的话把画质换成“流畅”。右下角是每秒帧数</span></div><div class="helpgrid"><b>白天</b><span>' + KEY('W') + KEY('A') + KEY('S') + KEY('D') + ' 或方向键走动，也可以直接点地板</span><b></b><span>走到客人、案台、货架、墙上的灯、门的旁边，按 ' + KEY('F') + ' 或点一下</span><b></b><span>单子打开后：' + KEY('F') + ' 是红色按钮，' + KEY('1') + '–' + KEY('4') + ' 选第几行，' + KEY('Esc') + ' 关上</span>' +
     '<b>夜里</b><span>' + KEY('W') + KEY('A') + KEY('S') + KEY('D') + ' 或方向键走动，武器自己出手</span><b></b><span>' + KEY('P') + ' 暂停，' + KEY('F') + ' 全屏，升级时按 ' + KEY('1') + KEY('2') + KEY('3') + ' 选</span>' +
     '<b>手机</b><span>白天点人和东西；夜里按住屏幕拖着走。横过来屋子更大</span><b>对话</b><span>点一下或按空格：先把这句显示完，再到下一句</span></div>' +
     '<div class="prev"><b>分镜</b><span>开场和四个结局的漫画，先放在这里给你看</span><div class="acts">' + [['open', '开场'], ['end1', '《落灯》'], ['end2', '《长明》'], ['end3', '《封门》'], ['end4', '《换灯》']].map(([k, t]) => '<button class="sbtn" data-act="comic" data-id="' + k + '">' + t + '</button>').join('') + '</div></div>';
@@ -3354,12 +3350,276 @@ setSound(AU.on);
     const act = b.dataset && b.dataset.act; sfx(act === 'craft' ? 'craft' : act === 'sell' || act === 'deliver' ? 'coin' : act === 'perm' ? 'buy' : act === 'night' ? 'door' : 'tick');
   }, true);
 }
+/* ---------- v13: painted pickups, way markers, cached text, frame counter ---------- */
+// Everything that used to be a pixel block or a per-frame path (soul wisps, dropped materials, coins, talismans, shadows,
+// damage numbers) is painted once into a small canvas at the screen's resolution and then stamped. It looks finer, and a
+// phone's graphics chip stamps pictures far faster than it fills paths and text.
+const PK = {}; let PK_RS = 0;
+const INK = '#17130f';
+const PKDEF = {
+  soul:  { w: 9,  h: 11, ax: 4.5, ay: 7 },
+  soulB: { w: 13, h: 16, ax: 6.5, ay: 10 },
+  zhu:   { w: 13, h: 11, ax: 6.5, ay: 10 },
+  zhi:   { w: 13, h: 12, ax: 6.5, ay: 11 },
+  hui:   { w: 11, h: 13, ax: 5.5, ay: 12 },
+  coin:  { w: 8,  h: 9,  ax: 4,   ay: 8 },
+  peach: { w: 11, h: 13, ax: 5.5, ay: 12 },
+  fu:    { w: 11, h: 6,  ax: 5.5, ay: 3 },
+  shadow: { w: 16, h: 5, ax: 8, ay: 2.5 },
+  wayGate: { w: 16, h: 16, ax: 8, ay: 8 }, wayKid: { w: 16, h: 16, ax: 8, ay: 8 }, waySoul: { w: 16, h: 16, ax: 8, ay: 8 },
+  tipGate: { w: 6, h: 8, ax: 0, ay: 4 }, tipKid: { w: 6, h: 8, ax: 0, ay: 4 }, tipSoul: { w: 6, h: 8, ax: 0, ay: 4 },
+  markGate: { w: 10, h: 9, ax: 5, ay: 9 }
+};
+const WAYCOL = { Gate: '#e8c56a', Kid: '#7fd0ff', Soul: '#cfeaff' };
+const shade = (x, cx, cy, rx) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, rx); g.addColorStop(0, 'rgba(0,0,0,.42)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.save(); x.translate(0, cy * .72); x.scale(1, .28); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rx, 0, TAU); x.fill(); x.restore(); };
+const inkFill = (x, fill, lw) => { x.fillStyle = fill; x.fill(); x.strokeStyle = INK; x.lineWidth = lw || .45; x.stroke(); };
+function drawSoul(x, d, big) {
+  const cx = d.ax, cy = d.ay, r = big ? 3.6 : 2.5;
+  let g = x.createRadialGradient(cx, cy - r * .2, 0, cx, cy - r * .2, r * 1.75);
+  g.addColorStop(0, 'rgba(150,222,255,.6)'); g.addColorStop(1, 'rgba(150,222,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, d.w, d.h);
+  x.beginPath(); x.moveTo(cx - r, cy);
+  x.bezierCurveTo(cx - r, cy + r * 1.15, cx + r, cy + r * 1.15, cx + r, cy);
+  x.bezierCurveTo(cx + r, cy - r * .95, cx + r * .1, cy - r * 1.15, cx + r * .72, cy - r * 2.45);
+  x.bezierCurveTo(cx - r * .55, cy - r * 1.9, cx - r, cy - r * .95, cx - r, cy);
+  x.closePath();
+  g = x.createRadialGradient(cx - r * .15, cy + r * .1, r * .1, cx, cy - r * .3, r * 1.9);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(.4, big ? '#e2f8ff' : '#cdf2ff'); g.addColorStop(1, '#49aee6');
+  x.fillStyle = g; x.fill(); x.strokeStyle = 'rgba(16,44,80,.8)'; x.lineWidth = .35; x.stroke();
+  x.fillStyle = 'rgba(12,30,56,.92)'; const ey = cy + r * .02, er = r * .15;
+  x.beginPath(); x.ellipse(cx - r * .4, ey, er, er * 1.4, 0, 0, TAU); x.fill();
+  x.beginPath(); x.ellipse(cx + r * .3, ey, er, er * 1.4, 0, 0, TAU); x.fill();
+  if (big) { x.beginPath(); x.ellipse(cx - r * .05, cy + r * .5, r * .13, r * .2, 0, 0, TAU); x.fill(); }
+  x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = .3; x.beginPath(); x.moveTo(cx + r * .25, cy - r * 1.2); x.quadraticCurveTo(cx + r * .2, cy - r * 1.7, cx + r * .5, cy - r * 2.05); x.stroke();
+}
+const PKDRAW = {
+  soul: (x, d) => drawSoul(x, d, false),
+  soulB: (x, d) => drawSoul(x, d, true),
+  zhu: (x, d) => {   // a tied bundle of split bamboo
+    shade(x, 6.5, 9.6, 5.2);
+    x.save(); x.translate(6.5, 5.6); x.rotate(-.42);
+    const rows = [[-1.7, -5, 4.6, '#8fae4e'], [0, -5.4, 5.3, '#a9c05c'], [1.7, -4.4, 5.1, '#7f9d44']];
+    for (const [y, x0, x1, col] of rows) {
+      x.strokeStyle = INK; x.lineWidth = 2; x.beginPath(); x.moveTo(x0, y); x.lineTo(x1, y); x.stroke();
+      x.strokeStyle = col; x.lineWidth = 1.25; x.beginPath(); x.moveTo(x0, y); x.lineTo(x1, y); x.stroke();
+      x.strokeStyle = 'rgba(232,240,170,.75)'; x.lineWidth = .3; x.beginPath(); x.moveTo(x0 + .3, y - .3); x.lineTo(x1 - .3, y - .3); x.stroke();
+      x.strokeStyle = 'rgba(40,58,22,.8)'; x.lineWidth = .3; for (const nx of [x0 + 2.2, x1 - 2.6]) { x.beginPath(); x.moveTo(nx, y - .6); x.lineTo(nx, y + .6); x.stroke(); }
+    }
+    x.beginPath(); x.rect(-.9, -2.9, 1.7, 5.8); inkFill(x, '#c8463a', .4);
+    x.strokeStyle = 'rgba(255,220,200,.6)'; x.lineWidth = .25; x.beginPath(); x.moveTo(-.3, -2.5); x.lineTo(-.3, 2.5); x.stroke();
+    x.restore();
+  },
+  zhi: (x, d) => {   // three sheets of coloured paper, fanned
+    shade(x, 6.5, 10.6, 5.2);
+    const sheets = [[-.42, '#4f9a8e', -1.1, .3], [.06, '#e8c35a', 0, -.2], [.46, '#c8463a', 1.1, .5]];
+    for (const [rot, col, ox, oy] of sheets) {
+      x.save(); x.translate(6.5 + ox, 6 + oy); x.rotate(rot);
+      x.beginPath(); x.rect(-3.5, -2.7, 7, 5.4); inkFill(x, col, .42);
+      x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = .3; x.beginPath(); x.moveTo(-2.8, -1.9); x.lineTo(2.8, -1.9); x.stroke();
+      x.restore();
+    }
+    x.save(); x.translate(7.6, 6.5); x.rotate(.46);   // gold fleck pattern and a turned corner on the top sheet
+    x.fillStyle = '#f3d98a'; for (const [px, py] of [[-1.8, -.6], [0, .5], [1.7, -.9], [-.6, 1.5], [1.9, 1.2]]) { x.beginPath(); x.arc(px, py, .32, 0, TAU); x.fill(); }
+    x.beginPath(); x.moveTo(3.5, 2.7); x.lineTo(1.9, 2.7); x.lineTo(3.5, 1.2); x.closePath(); inkFill(x, '#f0b9a8', .35);
+    x.restore();
+  },
+  hui: (x, d) => {   // a small censer of incense ash
+    shade(x, 5.5, 11.6, 4.6);
+    x.strokeStyle = 'rgba(235,235,235,.55)'; x.lineWidth = .4; x.beginPath(); x.moveTo(5.6, 3.6); x.bezierCurveTo(4.2, 2.6, 6.8, 1.9, 5.3, .7); x.stroke();
+    for (const [sx, sy, tx, ty] of [[4.4, 7, 3.6, 3.6], [5.5, 7, 5.6, 3], [6.6, 7, 7.5, 3.8]]) {
+      x.strokeStyle = '#7a4a2a'; x.lineWidth = .35; x.beginPath(); x.moveTo(sx, sy); x.lineTo(tx, ty); x.stroke();
+      x.fillStyle = '#ff7a3a'; x.beginPath(); x.arc(tx, ty, .42, 0, TAU); x.fill();
+    }
+    x.beginPath(); x.moveTo(1.6, 7.2); x.bezierCurveTo(1.6, 10.6, 3, 11.6, 5.5, 11.6); x.bezierCurveTo(8, 11.6, 9.4, 10.6, 9.4, 7.2); x.closePath();
+    const g = x.createLinearGradient(1.6, 0, 9.4, 0); g.addColorStop(0, '#6b4f2a'); g.addColorStop(.45, '#b08a4a'); g.addColorStop(1, '#4a3520'); inkFill(x, g, .45);
+    x.beginPath(); x.ellipse(5.5, 7.2, 3.9, 1.15, 0, 0, TAU); inkFill(x, '#d6cfbf', .4);
+    x.fillStyle = 'rgba(120,112,100,.55)'; x.beginPath(); x.ellipse(5.9, 7.45, 2.4, .55, 0, 0, TAU); x.fill();
+    x.strokeStyle = 'rgba(240,214,150,.7)'; x.lineWidth = .3; x.beginPath(); x.moveTo(2.6, 9); x.quadraticCurveTo(5.5, 10.2, 8.4, 9); x.stroke();
+    x.fillStyle = '#3a2a18'; x.fillRect(3.2, 11.3, 1, .9); x.fillRect(6.8, 11.3, 1, .9);
+  },
+  coin: (x, d) => {   // a copper cash coin with its square hole
+    shade(x, 4, 8.2, 3.3);
+    x.beginPath(); x.arc(4, 4.4, 3, 0, TAU);
+    const g = x.createRadialGradient(3, 3.2, .3, 4, 4.4, 3.2); g.addColorStop(0, '#ffeaa0'); g.addColorStop(.55, '#e0ae48'); g.addColorStop(1, '#a8752a'); inkFill(x, g, .45);
+    x.strokeStyle = 'rgba(120,80,24,.85)'; x.lineWidth = .28; x.beginPath(); x.arc(4, 4.4, 2.25, 0, TAU); x.stroke();
+    x.beginPath(); x.rect(3.2, 3.6, 1.6, 1.6); inkFill(x, '#1d1610', .32);
+    x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = .35; x.beginPath(); x.arc(4, 4.4, 2.65, PI * 1.08, PI * 1.5); x.stroke();
+  },
+  peach: (x, d) => {   // a peach of immortality: heals
+    shade(x, 5.5, 11.6, 4.4);
+    x.beginPath(); x.moveTo(2.2, 9.6); x.bezierCurveTo(.2, 8.8, 1.2, 7.4, 3.6, 8.4); x.bezierCurveTo(2.9, 9.4, 2.8, 9.7, 2.2, 9.6); x.closePath(); inkFill(x, '#5f9a4a', .38);
+    x.beginPath(); x.moveTo(8.9, 9.7); x.bezierCurveTo(10.9, 9, 10, 7.5, 7.6, 8.5); x.bezierCurveTo(8.2, 9.5, 8.4, 9.8, 8.9, 9.7); x.closePath(); inkFill(x, '#6fae54', .38);
+    x.beginPath(); x.moveTo(5.6, 1.6); x.bezierCurveTo(8.6, 3.4, 9.9, 6.2, 9.2, 8.3); x.bezierCurveTo(8.5, 10.6, 6.6, 11.3, 5.5, 11.2); x.bezierCurveTo(4.4, 11.3, 2.5, 10.6, 1.8, 8.3); x.bezierCurveTo(1.1, 6.2, 2.6, 3.6, 5.6, 1.6); x.closePath();
+    const g = x.createRadialGradient(4.3, 8.6, .4, 5.5, 7, 6.2); g.addColorStop(0, '#fff0dc'); g.addColorStop(.5, '#f7b3a0'); g.addColorStop(1, '#d9524e'); inkFill(x, g, .45);
+    x.strokeStyle = 'rgba(150,40,44,.7)'; x.lineWidth = .35; x.beginPath(); x.moveTo(5.7, 2.2); x.quadraticCurveTo(4.3, 6.4, 5.5, 10.9); x.stroke();
+    x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = .4; x.beginPath(); x.moveTo(3, 7.9); x.quadraticCurveTo(3.1, 6.2, 4.3, 5); x.stroke();
+  },
+  fu: (x, d) => {   // a paper talisman in flight
+    const g = x.createRadialGradient(5.5, 3, 0, 5.5, 3, 5.5); g.addColorStop(0, 'rgba(255,190,80,.5)'); g.addColorStop(1, 'rgba(255,190,80,0)'); x.fillStyle = g; x.fillRect(0, 0, d.w, d.h);
+    x.beginPath(); x.moveTo(1.4, 1.2); x.lineTo(9.3, 1.5); x.lineTo(9.6, 4.6); x.lineTo(1.6, 4.8); x.closePath(); inkFill(x, '#f6d977', .4);
+    x.strokeStyle = '#c23b2e'; x.lineWidth = .5; x.beginPath(); x.moveTo(2.6, 3); x.bezierCurveTo(4, 1.6, 4.6, 4.6, 6, 3); x.bezierCurveTo(6.8, 2.1, 7.6, 3.9, 8.6, 2.8); x.stroke();
+    x.fillStyle = '#c23b2e'; x.beginPath(); x.arc(5.5, 3, .5, 0, TAU); x.fill();
+  },
+  shadow: (x, d) => { const g = x.createRadialGradient(8, 8, 0, 8, 8, 8); g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(.6, 'rgba(0,0,0,.26)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.scale(1, 5 / 16); x.fillStyle = g; x.fillRect(0, 0, 16, 16); },
+  wayGate: (x, d) => wayBadge(x, 'Gate'), wayKid: (x, d) => wayBadge(x, 'Kid'), waySoul: (x, d) => wayBadge(x, 'Soul'),
+  tipGate: (x, d) => wayTip(x, 'Gate'), tipKid: (x, d) => wayTip(x, 'Kid'), tipSoul: (x, d) => wayTip(x, 'Soul'),
+  markGate: (x, d) => {   // the mark that bobs over the 牌坊 while it is on screen
+    x.beginPath(); x.moveTo(1, 1); x.lineTo(9, 1); x.lineTo(5, 8.2); x.closePath(); x.fillStyle = WAYCOL.Gate; x.fill(); x.strokeStyle = 'rgba(10,8,6,.9)'; x.lineWidth = .7; x.stroke();
+    x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.moveTo(2.4, 1.8); x.lineTo(5, 1.8); x.lineTo(3.9, 3.6); x.closePath(); x.fill();
+  }
+};
+function gateGlyph(x, col) {   // a tiny 牌坊: two posts, two beams with upturned eaves
+  x.strokeStyle = col; x.lineCap = 'round';
+  x.lineWidth = 1.15; x.beginPath(); x.moveTo(4.9, 6.4); x.lineTo(4.9, 11.6); x.moveTo(11.1, 6.4); x.lineTo(11.1, 11.6); x.stroke();
+  x.lineWidth = 1.2; x.beginPath(); x.moveTo(2.6, 5.4); x.quadraticCurveTo(3.3, 6.3, 4.4, 6.3); x.lineTo(11.6, 6.3); x.quadraticCurveTo(12.7, 6.3, 13.4, 5.4); x.stroke();
+  x.lineWidth = .9; x.beginPath(); x.moveTo(4.6, 4.4); x.quadraticCurveTo(5, 4.9, 5.8, 4.9); x.lineTo(10.2, 4.9); x.quadraticCurveTo(11, 4.9, 11.4, 4.4); x.stroke();
+  x.lineWidth = .8; x.beginPath(); x.moveTo(4.9, 8.3); x.lineTo(11.1, 8.3); x.stroke();
+}
+function wayBadge(x, k) {
+  const col = WAYCOL[k];
+  x.beginPath(); x.arc(8, 8, 7, 0, TAU); x.fillStyle = 'rgba(14,11,8,.88)'; x.fill();
+  x.strokeStyle = col; x.lineWidth = .8; x.stroke();
+  x.strokeStyle = 'rgba(255,255,255,.14)'; x.lineWidth = .4; x.beginPath(); x.arc(8, 8, 5.9, 0, TAU); x.stroke();
+  if (k === 'Gate') gateGlyph(x, col);
+  else { x.save(); x.translate(3.5, 1.2); drawSoul(x, { w: 9, h: 11, ax: 4.5, ay: 7.8 }, false); x.restore(); }
+}
+function wayTip(x, k) { x.beginPath(); x.moveTo(.5, .8); x.lineTo(5.4, 4); x.lineTo(.5, 7.2); x.quadraticCurveTo(1.8, 4, .5, .8); x.closePath(); x.fillStyle = WAYCOL[k]; x.fill(); x.strokeStyle = 'rgba(10,8,6,.9)'; x.lineWidth = .5; x.stroke(); }
+function pk(kind) {
+  if (PK_RS !== RS) { for (const k in PK) delete PK[k]; PK_RS = RS; }
+  let e = PK[kind]; if (e) return e;
+  const d = PKDEF[kind], c = document.createElement('canvas'), q = RS * (/^(way|tip)/.test(kind) ? 1.5 : 1); c.width = Math.ceil(d.w * q); c.height = Math.ceil(d.h * q);
+  const x = c.getContext('2d'); x.scale(q, q); x.lineJoin = x.lineCap = 'round'; PKDRAW[kind](x, d);
+  return PK[kind] = { c, w: d.w, h: d.h, ax: d.ax, ay: d.ay };
+}
+function stamp(kind, x, y, flip) {
+  const e = pk(kind); ctx.imageSmoothingEnabled = true;
+  if (flip) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.drawImage(e.c, -e.ax, -e.ay, e.w, e.h); ctx.restore(); }
+  else ctx.drawImage(e.c, x - e.ax, y - e.ay, e.w, e.h);
+}
+const LOOTKIND = { zhu: 1, zhi: 1, hui: 1, coin: 1 };
+// the same four pictures as icons in the shop bar, order slips and the end-of-night list
+const PKURL = {}, PKICON = {};
+function pkIcon(k) {
+  if (PKICON[k]) return PKICON[k];
+  const d = PKDEF[k], c = document.createElement('canvas'); c.width = d.w * 8; c.height = d.h * 8;
+  const x = c.getContext('2d'); x.scale(8, 8); x.lineJoin = x.lineCap = 'round'; PKDRAW[k](x, d);
+  const u = c.toDataURL(); PKURL[u] = 1; return PKICON[k] = u;
+}
+function drawLoot(g, camx, camy, now) {
+  for (const l of g.loot) {
+    const x = l.x - camx, y = l.y - camy; if (x < -10 || x > VW + 10 || y < -10 || y > VH + 16) continue;
+    if (LOOTKIND[l.kind]) stamp(l.kind, x, y + 4 + Math.sin(now * 3 + l.seed) * .7, false); else spr(SPR[l.kind], x, y + 3, false, false);
+  }
+  for (const d of g.drops) { if (d.t > 34 && ((now * 8) | 0) % 2) continue; stamp('peach', d.x - camx, d.y - camy + 4 + Math.sin(now * 4 + d.x) * 1.2, false); }
+}
+// soul wisps are drawn after the darkness: they are small lights of their own, and that is how the player finds them
+function drawSouls(g, camx, camy, now) {
+  for (const m of g.gems) {
+    const x = m.x - camx, y = m.y - camy; if (x < -10 || x > VW + 10 || y < -12 || y > VH + 12) continue;
+    stamp(m.v >= 3 ? 'soulB' : 'soul', x, y + 1 + Math.sin(now * 5 + m.seed) * 1.1, ((now * 2.2 + m.seed) | 0) % 2 === 1);
+  }
+}
+
+/* text is rasterised once per distinct string and then stamped (strokeText every frame is slow on phones) */
+const TXC = new Map(); let TX_RS = 0;
+function txt(s, px, col, brush) {
+  if (TX_RS !== RS) { TXC.clear(); TX_RS = RS; }
+  const key = s + '|' + px + col + (brush ? 'b' : ''); let e = TXC.get(key); if (e) return e;
+  if (TXC.size > 500) TXC.clear();
+  const c = document.createElement('canvas'), f = '700 ' + (px * RS) + 'px ' + (brush ? '"Ma Shan Zheng","Noto Serif SC",serif' : '"Noto Serif SC",serif');
+  let x = c.getContext('2d'); x.font = f;
+  c.width = Math.ceil(x.measureText(s).width + px * RS * .6); c.height = Math.ceil(px * RS * 1.5);
+  x = c.getContext('2d'); x.font = f; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+  x.lineWidth = px * RS * .22; x.strokeStyle = 'rgba(5,6,10,.88)'; x.strokeText(s, c.width / 2, c.height / 2); x.fillStyle = col; x.fillText(s, c.width / 2, c.height / 2);
+  e = { c, w: c.width / RS, h: c.height / RS, adv: (c.width - px * RS * .6) / RS }; TXC.set(key, e); return e;
+}
+function drawTxt(s, x, y, px, col, brush) { const e = txt(s, px, col, brush); ctx.imageSmoothingEnabled = true; ctx.drawImage(e.c, x - e.w / 2, y - e.h / 2, e.w, e.h); }
+// numbers are stamped digit by digit, so every damage number shares the same ten little pictures per colour
+function drawDigits(s, x, y, px, col) {
+  let w = 0; for (let i = 0; i < s.length; i++) w += txt(s[i], px, col, false).adv;
+  let cx = x - w / 2; ctx.imageSmoothingEnabled = true;
+  for (let i = 0; i < s.length; i++) { const e = txt(s[i], px, col, false); ctx.drawImage(e.c, cx + e.adv / 2 - e.w / 2, y - e.h / 2, e.w, e.h); cx += e.adv; }
+}
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => TXC.clear());
+
+/* a way marker: while its target is off the screen, a round badge sits on the screen edge in that direction, with an arrow
+   tip and the distance in paces. The 牌坊 always has one (people get lost in the dark); it throbs when it is time to go home. */
+function wayMark(tx, ty, k, now, urgent) {
+  const p = G.p, sx = tx - CAMX, sy = ty - CAMY, d = Math.hypot(tx - p.x, ty - p.y);
+  const ws = Math.max(1, Math.min(1.5, 2.9 / SC));   // phones show few pixels per game unit: draw the badge bigger there
+  const mt = 66 / SC + 9 * ws, mb = 14 / SC + 9 * ws, ms = 10 / SC + 9 * ws;
+  if (sx > ms - 4 && sx < VW - ms + 4 && sy > 6 && sy < VH - mb + 4) {
+    if (k === 'Gate' && d > 40) {
+      // the gate is in view: name it, above when there is room, under its feet when it stands at the top edge
+      if (sy - 70 > 62 / SC) { const by = sy - 54 + Math.sin(now * 4) * 1.6; stamp('markGate', sx, by, false); drawTxt('牌坊', sx, by - 14, 5.6 * ws, WAYCOL.Gate, true); }
+      else drawTxt('▲ 牌坊', sx, sy + 9, 5.2 * ws, WAYCOL.Gate, true);
+    }
+    return;
+  }
+  const cx = p.x - CAMX, cy = p.y - 7 - CAMY, dx = sx - cx, dy = sy - cy;
+  let q = 1;
+  if (dx > 0) q = Math.min(q, (VW - ms - cx) / dx); else if (dx < 0) q = Math.min(q, (ms - cx) / dx);
+  if (dy > 0) q = Math.min(q, (VH - mb - cy) / dy); else if (dy < 0) q = Math.min(q, (mt - cy) / dy);
+  const bx = cx + dx * q; let by = cy + dy * q; if (bx < 100 / SC + 8 * ws && by > VH - 52 / SC - 8 * ws) by = VH - 52 / SC - 8 * ws;   // keep clear of the round buttons in the corner
+  const ang = Math.atan2(dy, dx), s = ws * (urgent ? 1.08 + .1 * Math.sin(now * 9) : 1);
+  ctx.save(); ctx.translate(bx, by); ctx.scale(s, s); ctx.imageSmoothingEnabled = true;
+  const B = pk('way' + k), T = pk('tip' + k);
+  ctx.save(); ctx.rotate(ang); ctx.drawImage(T.c, 7.6, -T.ay, T.w, T.h); ctx.restore();
+  ctx.drawImage(B.c, -B.ax, -B.ay, B.w, B.h);
+  ctx.restore();
+  const lab = (k === 'Gate' ? '牌坊 ' : '') + Math.max(1, Math.round(d / 10)) + '步', lc = urgent ? '#ffb39a' : WAYCOL[k], lw = txt(lab, 4.8 * ws, lc, false).w / 2 + 1;
+  drawTxt(lab, Math.max(lw, Math.min(VW - lw, bx)), by + (by > VH * .6 ? -12 : 12) * ws, 4.8 * ws, lc, false);
+}
+function wayMarks(g, now) {
+  const p = g.p, carried = g.bag.zhu + g.bag.zhi + g.bag.hui;
+  wayMark(GATE.x, GATE.y, 'Gate', now, p.hp < p.maxhp * .35 || carried >= g.cap);
+  if (g.npc && !g.npc.gone) wayMark(g.npc.x, g.npc.y, 'Kid', now, false);
+  if (g.soul && g.soul.st === 'wait') wayMark(g.soul.a.x, g.soul.a.y, 'Soul', now, false);
+}
+
+/* frame counter and picture quality: both can be switched in the 怎么玩 slip and on the pause screen.
+   自动 lowers the drawing resolution by itself when frames run slow and remembers it for three days; 流畅 starts low and drops the
+   soft glow and half the sparks; 清晰 never lowers. */
+function qStart() {   // called while the page is still setting up: reads storage itself
+  let m = 'auto', q = 2;
+  try { m = localStorage.getItem('luodeng-qmode') || 'auto'; if (m === 'auto') { const o = JSON.parse(localStorage.getItem('luodeng-q') || 'null'); if (o && Date.now() - o.t < 3 * 864e5 && o.q >= 1 && o.q < 2) q = o.q; } } catch (e) {}
+  return m === 'fast' ? 1.25 : q;
+}
+let FPS_ON = true, QMODE = 'auto', LOWFX = false;
+try { FPS_ON = localStorage.getItem('luodeng-fps') !== '0'; QMODE = localStorage.getItem('luodeng-qmode') || 'auto'; if (!/^(auto|fast|sharp)$/.test(QMODE)) QMODE = 'auto'; } catch (e) {}
+LOWFX = QMODE === 'fast';
+const QNAME = { auto: '自动', fast: '流畅', sharp: '清晰' };
+const FPSM = { n: 0, t0: 0, v: 0, js: 0 };
+function fpsTick(ts, js) {
+  if (!FPS_ON) return;
+  if (!FPSM.t0) FPSM.t0 = ts; FPSM.n++; FPSM.js += js;
+  if (ts - FPSM.t0 >= 500) {
+    FPSM.v = Math.round(FPSM.n * 1000 / (ts - FPSM.t0));
+    $('fps').textContent = FPSM.v + ' 帧 · ' + (FPSM.js / FPSM.n).toFixed(1) + ' 毫秒 · 清晰度 ' + (+DPR.toFixed(2)) + (LOWFX ? ' 省' : '');
+    FPSM.n = 0; FPSM.js = 0; FPSM.t0 = ts;
+  }
+}
+function setBtns() {
+  for (const b of document.querySelectorAll('[data-act="fps"]')) b.textContent = '帧数显示：' + (FPS_ON ? '开' : '关');
+  for (const b of document.querySelectorAll('[data-act="qmode"]')) b.textContent = '画质：' + QNAME[QMODE];
+}
+function setFps(on) { FPS_ON = on; try { localStorage.setItem('luodeng-fps', on ? '1' : '0'); } catch (e) {} FPSM.t0 = 0; FPSM.n = 0; FPSM.js = 0; if (!on) $('fps').textContent = ''; setBtns(); }
+function setQ(m) {
+  QMODE = m; LOWFX = m === 'fast'; QCAP = m === 'fast' ? 1.25 : 2;
+  try { localStorage.setItem('luodeng-qmode', m); localStorage.removeItem('luodeng-q'); } catch (e) {}
+  QBAD = 0; QN = QSUM = 0; QHOLD = 90; resize(); setBtns();
+}
+const nextQ = () => setQ(QMODE === 'auto' ? 'fast' : QMODE === 'fast' ? 'sharp' : 'auto');
+const setBtnsHtml = () => '<button class="sbtn" data-act="fps">帧数显示：' + (FPS_ON ? '开' : '关') + '</button><button class="sbtn" data-act="qmode">画质：' + QNAME[QMODE] + '</button>';
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-act="fps"],[data-act="qmode"]'); if (!b) return; e.stopPropagation(); if (b.dataset.act === 'fps') setFps(!FPS_ON); else nextQ(); }, true);
 /* ---------- loop ---------- */
 let last = 0, sepiaOn = false;
 const TESTCLOCK = /^#(cut|shop|night)/.test(location.hash);   // headless runs have no animation frames; drive the loop from a timer
+const PHONE = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 function frame(ts) {
   if (!TESTCLOCK) requestAnimationFrame(frame);   // booked first: one bad frame must not freeze the game
-  const raw = last ? ts - last : 0;
+  if (PHONE && last && ts - last < 10) return;   // 120 Hz phones: draw every other refresh (60 a second), half the heat
+  const raw = last ? ts - last : 0, t0 = performance.now();
   const dt = last ? Math.min(.05, raw / 1000) : 0; last = ts;
   warmStep(); autoQuality(raw);
   const g = G, s = g.state;
@@ -3375,17 +3635,22 @@ function frame(ts) {
   }
   if (G.state !== 'paused' && G.state !== 'levelup') csUpdate(dt);
   draw();
+  fpsTick(ts, performance.now() - t0);
 }
-// If this machine cannot keep up at full sharpness (big screens on laptop graphics), draw fewer pixels rather than stutter.
-// Steps down only, after about three slow seconds in a row; never below one canvas pixel per screen pixel.
-let QN = 0, QSUM = 0, QBAD = 0, QHOLD = 120;
+// If this device cannot keep up at full sharpness (big screens on laptop graphics, phones), draw fewer pixels rather than stutter.
+// Steps down only, after two slow windows in a row (about a second and a half); never below one canvas pixel per screen pixel.
+// The step is remembered for three days, so the next launch does not stutter its way down again. At the floor, drop the soft glow.
+let QN = 0, QSUM = 0, QBAD = 0, QWORST = 0, QHOLD = 90;
 function autoQuality(ms) {
-  if (TESTCLOCK || !(ms > 0) || ms > 250 || document.hidden) { QN = QSUM = 0; return; }   // pauses and tab switches say nothing about speed
+  if (TESTCLOCK || QMODE === 'sharp' || !(ms > 0) || ms > 250 || document.hidden) { QN = QSUM = 0; return; }   // pauses and tab switches say nothing about speed
   if (QHOLD > 0) { QHOLD--; return; }
-  QSUM += ms; if (++QN < 60) return;
+  QSUM += ms; if (++QN < 45) return;
   const avg = QSUM / QN; QN = QSUM = 0;
-  if (avg > 25 && DPR > 1) { if (++QBAD >= 3) { QBAD = 0; QCAP = Math.max(1, Math.round((DPR - .25) * 4) / 4); QHOLD = 150; resize(); } }
-  else QBAD = 0;
+  if (avg <= 21) { QBAD = 0; QWORST = 0; return; }
+  QWORST = Math.max(QWORST, avg); if (++QBAD < 2) return;
+  const step = QWORST > 34 ? .5 : .25; QBAD = 0; QWORST = 0; QHOLD = 120;
+  if (DPR > 1) { QCAP = Math.max(1, Math.round((DPR - step) * 4) / 4); try { localStorage.setItem('luodeng-q', JSON.stringify({ q: QCAP, t: Date.now() })); } catch (e) {} resize(); }
+  else LOWFX = true;
 }
 function draw() {
   if (SCENE === 'shop') renderRoom(); else render();
@@ -3397,6 +3662,7 @@ loadPainted();
 resize();
 G = newGame();
 refreshStart();
+setBtns();
 
 /* ---------- headless checks ---------- */
 const HASH = location.hash;
