@@ -342,6 +342,17 @@ h1 .h1r{font-size:.62em;color:#c8463a;text-shadow:0 0 18px rgba(200,70,58,.35);l
 #hurt{box-shadow:none;will-change:opacity;background:radial-gradient(ellipse at center,rgba(190,30,20,0) 50%,rgba(190,30,20,.4) 82%,rgba(190,30,20,.78) 100%)}
 .prev.set.top{margin-top:0;padding-top:0;border-top:0;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid rgba(241,223,174,.18)}
 img.sm{image-rendering:auto!important}
+
+/* v14: the ledger and the red chest */
+#bookBtn{pointer-events:auto;font:inherit;font-size:13px;color:var(--gold);background:rgba(194,59,46,.18);border:1px solid var(--gold);padding:3px 10px 4px;cursor:pointer;white-space:nowrap}
+#bookBtn:hover{background:rgba(194,59,46,.4)}
+.book{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 8px 12px}
+.book span{font-family:var(--brush);font-size:19px;line-height:1.2;padding:2px 9px 4px;border:1px solid var(--line);color:var(--paper);background:rgba(255,255,255,.04)}
+.book span.off{color:#8d8778;text-decoration:line-through;text-decoration-color:var(--red,#c23b2e);text-decoration-thickness:2px;border-color:rgba(194,59,46,.6)}
+.book span.has{color:#1a1206;background:var(--gold);border-color:var(--gold)}
+.book span.dim{opacity:.45}
+.book b{margin-left:auto;color:var(--soul);font-size:16px}
+#endsLine{margin-top:10px;font-size:13px;color:var(--gold);min-height:1em}
 </style>
 </head>
 <body>
@@ -381,6 +392,7 @@ img.sm{image-rendering:auto!important}
     <div id="matLine" aria-label="材料"></div>
     <div id="goodLine" aria-label="存货"></div>
     <div id="shopMoney"></div>
+    <button id="bookBtn" type="button" hidden>账本</button>
   </div>
   <div id="pop" role="dialog" aria-labelledby="popTitle" tabindex="-1">
     <div class="pophead"><span class="brush" id="popTitle"></span><button id="popClose" type="button" aria-label="关上">×</button></div>
@@ -394,6 +406,7 @@ img.sm{image-rendering:auto!important}
       <div class="keys">白天开铺扎纸，夜里提灯巡夜<br>白天：WASD 走动，走到客人或东西旁边按 F，也可以直接点（手机直接点）<br>夜里：WASD 或方向键移动（手机按住屏幕拖动），武器自动出手，P 暂停，F 全屏<br>捡材料装进背篓，走回镇口牌坊下站一会儿就能提前回镇</div>
       <button class="btn" id="startBtn">开铺</button>
       <div><button class="btn ghost" id="castBtn">人物</button> <button class="btn ghost" id="resetBtn" hidden>从头再来</button> <button class="btn ghost" id="installBtn" hidden>装到桌面</button></div>
+      <div id="endsLine"></div>
     </div>
   </div>
 
@@ -1230,6 +1243,7 @@ function spawnOne(g) {
   if (s === 1) type = r < .68 ? 'ghost' : 'paper';
   else if (s === 2) type = r < .5 ? 'ghost' : r < .76 ? 'paper' : 'jiang';
   else if (s >= 3) type = r < .4 ? 'ghost' : r < .7 ? 'paper' : 'jiang';
+  const pe = placeEnemy(g); if (pe) type = pe;
   const [x, y] = ringPos(g);
   addEnemy(g, type, x, y);
   if (type === 'paper') for (let i = 0; i < 2 && g.enemies.length < MAXE; i++) addEnemy(g, 'paper', x + Math.random() * 24 - 12, y + Math.random() * 24 - 12);
@@ -1252,7 +1266,8 @@ function kill(g, e) {
     for (let i = 0; i < 14; i++) dropGem(g, e.x + Math.random() * 40 - 20, e.y + Math.random() * 40 - 20, 4);
     g.drops.push({ x: e.x, y: e.y, t: 0 });
     for (let i = 0; i < 8; i++) addLoot(g, 'coin', e.x + Math.random() * 36 - 18, e.y + Math.random() * 36 - 18, 3);
-    g.shake = 9; g.stop = .18; g.bossDone = 2; banner(g.bride ? '红衣散去' : '厉鬼已除');
+    g.shake = 9; g.stop = .18; g.bossDone = 2; banner(e.chap ? CHAPS[e.chap].boss.down : g.bride ? '红衣散去' : '厉鬼已除');
+    if (e.chap) chapBossDown(g, e);
     if (g.bride && !SAVE.flags.bride) {
       SAVE.flags.bride = true; persist();
       const bx = e.x, by = e.y; g.story = () => brideEnd(g, bx, by);
@@ -1264,6 +1279,7 @@ function kill(g, e) {
     if (e.type === 'ghost') { if (r < .13) addLoot(g, 'hui', e.x, e.y); }
     else if (e.type === 'paper') { if (r < .18) addLoot(g, 'zhi', e.x, e.y); else if (r < .27) addLoot(g, 'zhu', e.x, e.y); }
     else if (e.type === 'jiang') { if (r < .4) addLoot(g, 'zhu', e.x, e.y); if (Math.random() < .4) addLoot(g, 'coin', e.x + 5, e.y + 3); }
+    else if (e.T.loot) { if (r < e.T.loot[1]) addLoot(g, e.T.loot[0], e.x, e.y); if (Math.random() < .22) addLoot(g, 'coin', e.x + 5, e.y + 3); }
   }
 }
 function addLoot(g, kind, x, y, v) { if (g.loot.length < 160) g.loot.push({ kind, x, y: y - 3, v: v || 1, seed: Math.random() * 10 }); }
@@ -1310,9 +1326,9 @@ function update(dt) {
   const g = G, p = g.p;
   if (g.stop > 0) { g.stop -= dt; return; }
   g.t += dt;
-  if (g.t >= RUN_LEN) { endNight('dawn'); return; }
+  if (g.t >= RUN_LEN && !g.escort && !g.chBoss) { endNight('dawn'); return; }
   const stage = Math.min(4, Math.floor(g.t / STAGE_LEN));
-  if (stage !== g.stage) { g.stage = stage; banner(stage === 3 && g.day >= 3 ? (g.bride ? '四更 · 红衣新娘' : '四更 · 厉鬼现身') : BANNERS[stage]); }
+  if (stage !== g.stage) { g.stage = stage; banner(stage === 3 && g.day >= 3 && plainBoss(g) ? (g.bride ? '四更 · 红衣新娘' : '四更 · 厉鬼现身') : BANNERS[stage]); }
   if (!g.tipped && g.day === 1 && g.t > 6) { g.tipped = true; banner('想回镇，就走回牌坊下站一会儿'); }
 
   // player
@@ -1336,7 +1352,7 @@ function update(dt) {
   const rate = (BAL.rate0 + g.t * BAL.rateT + (stage >= 4 ? BAL.rate5 : 0)) * (1 + BAL.dayRate * dayK(g)) * (g.bossDone === 1 ? BAL.bossSpawn : 1);   // the boss gets the stage mostly to herself
   g.spawnAcc += rate * dt;
   while (g.spawnAcc >= 1) { g.spawnAcc -= 1; if (g.enemies.length < MAXE) spawnOne(g); }
-  if (!g.bossDone && g.day >= 3 && g.t >= STAGE_LEN * 3) {
+  if (!g.bossDone && g.day >= 3 && g.t >= STAGE_LEN * 3 && plainBoss(g)) {
     g.bossDone = 1;
     if (g.bride) { brideIntro(g); return; }
     const [x, y] = ringPos(g); addEnemy(g, 'boss', x, y);
@@ -1408,12 +1424,12 @@ function update(dt) {
       const hopping = e.hop > .5;
       v = hopping ? e.T.speed : 0;
       e.z = hopping ? Math.sin((.85 - e.hop) / .35 * PI) * 5 : 0;
-    } else if (e.type === 'ghost') {
+    } else if (e.type === 'ghost' || e.T.weave) {
       const w = Math.sin(g.t * 2.6 + e.seed) * .45; const px = -uy, py = ux;
       ux += px * w; uy += py * w;
     } else if (e.type === 'boss') {
       g.bossT += dt;
-      if (g.bossT > 5) { g.bossT = 0; for (let i = 0; i < 5 && es.length < MAXE; i++) { const a = Math.random() * TAU; addEnemy(g, 'ghost', e.x + Math.cos(a) * 22, e.y + Math.sin(a) * 22); } part(g, e.x, e.y - 16, '#c23b2e', 14, 80, .4); }
+      if (g.bossT > 5) { g.bossT = 0; for (let i = 0; i < 5 && es.length < MAXE; i++) { const a = Math.random() * TAU; addEnemy(g, e.minion || 'ghost', e.x + Math.cos(a) * 22, e.y + Math.sin(a) * 22); } part(g, e.x, e.y - 16, '#c23b2e', 14, 80, .4); }
     }
     e.x += (ux * v + e.kx) * dt; e.y += (uy * v + e.ky) * dt;
     const dec = Math.exp(-7 * dt); e.kx *= dec; e.ky *= dec;
@@ -1522,14 +1538,16 @@ function render() {
     if (!BG.pat) BG.pat = ctx.createPattern(BG.ground, 'repeat');
     const q = 150 / BG.ground.width;
     ctx.save(); ctx.imageSmoothingEnabled = true; ctx.translate(-camx, -camy); ctx.scale(q, q); ctx.fillStyle = BG.pat; ctx.fillRect(camx / q, camy / q, VW / q + 1, VH / q + 1); ctx.restore();
+    worldGround(camx, camy);
     const T = 44, tx0 = Math.floor((camx - 40) / T), ty0 = Math.floor((camy - 10) / T), tx1 = Math.floor((camx + VW + 40) / T), ty1 = Math.floor((camy + VH + 70) / T);
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const h = hash(tx, ty), k = (h >>> 4) % 100, x = tx * T + (h >>> 10) % 30 + 7, y = ty * T + (h >>> 16) % 30 + 7;
-      const name = k < 5 ? 'tomb1' : k < 10 ? 'tomb2' : k < 15 ? 'tomb3' : k < 24 ? 'grass' : k < 27 ? 'tree' : k < 29 ? 'banner' : k < 31 ? 'lamp' : null;
+      const wsc = worldScatter(x, y, k), name = wsc !== null ? (wsc || null) : k < 5 ? 'tomb1' : k < 10 ? 'tomb2' : k < 15 ? 'tomb3' : k < 24 ? 'grass' : k < 27 ? 'tree' : k < 29 ? 'banner' : k < 31 ? 'lamp' : null;
       if (!name || Math.hypot(x - GATE.x, y - GATE.y) < 60 || Math.hypot(x, y) < 34) continue;
       const P = painted(name); if (P) scenery.push({ prop: P, x, y, flip: (h & 1) === 1 });
     }
     const PG = painted('gate'); if (PG) scenery.push({ prop: PG, x: GATE.x, y: GATE.y + 10, flip: false });
+    worldScenery(scenery, camx, camy);
   } else {
   const T = 16, tx0 = Math.floor(camx / T), ty0 = Math.floor(camy / T), tx1 = Math.floor((camx + VW) / T), ty1 = Math.floor((camy + VH) / T);
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
@@ -1563,7 +1581,7 @@ function render() {
       const sp = SPR[e.spr || e.T.sp], P = painted(e.spr || e.T.sp);
       let yy = sy - e.z;
       if (P) {
-        if (e.type === 'ghost' || e.spr === 'bride') { yy += Math.sin(now * 3 + e.seed) * 1.5 - 2; ctx.globalAlpha = .9; }
+        if (e.type === 'ghost' || e.spr === 'bride' || e.T.float) { yy += Math.sin(now * 3 + e.seed) * 1.5 - 2; ctx.globalAlpha = .9; }
         else { const S = pk('shadow'); ctx.imageSmoothingEnabled = true; ctx.drawImage(S.c, sx - P.w * .42, sy - 2.5, P.w * .84, 5); }
         drawPainted(P, sx, yy + 1, e.face < 0, e.flash > 0, e.type === 'paper' ? Math.sin(now * 9 + e.seed) * .12 : 0);
         ctx.globalAlpha = 1;
@@ -1629,8 +1647,8 @@ function render() {
     for (const l of g.loot) hole(l.x - camx, l.y - camy, 4.5);
     for (const d of g.drops) hole(d.x - camx, d.y - camy - 3, 6);
     if (g.npc && !g.npc.gone) hole(g.npc.x - camx, g.npc.y - camy - 12, 17);
-    for (const e of g.enemies) if (e.type === 'ghost') hole(e.x - camx, e.y - camy - 15, 13);
-    hole(GATE.x - camx, GATE.y - camy - 8, 38);
+    for (const e of g.enemies) if (e.type === 'ghost' || e.T.float) hole(e.x - camx, e.y - camy - 15, 13);
+    hole(GATE.x - camx, GATE.y - camy - 8, 38); worldHoles(hole);
     dctx.fill();
     dctx.beginPath(); hole(GATE.x - camx, GATE.y - camy - 10, 25); dctx.fill();
     dctx.fillStyle = 'rgba(0,0,0,.6)'; dctx.beginPath();
@@ -1750,7 +1768,7 @@ function choose(i) {
 function startNight() {
   if (CS.on) return;
   clearActors(); panel(false); CS.cam = null; setScene('night');
-  G = newGame(); G.state = 'play'; hudCache = ''; clearInput(); chips();
+  G = newGame(); G.state = 'play'; hudCache = ''; clearInput(); chips(); nightSetup(G);
   $('hud').style.display = 'block'; show(null); banner(BANNERS[0]); last = 0;
 }
 function endNight(kind) {
@@ -1761,7 +1779,7 @@ function endNight(kind) {
   const keep = kind === 'dead' ? .5 : 1, got = [];
   for (const k in g.bag) { const n = Math.floor(g.bag[k] * keep); SAVE.mats[k] += n; if (n) got.push(img(sprIcon(k)) + MATS[k].name + ' ×' + n); }
   const coins = Math.floor(g.coins * keep); SAVE.money += coins; if (coins) got.push(img(sprIcon('coin')) + '铜钱 ×' + coins);
-  SAVE.day++; SAVE.cust = null; if (kind === 'dead') SAVE.fell = 1; persist();
+  SAVE.day = nextDay(SAVE.day); SAVE.cust = null; if (kind === 'dead') SAVE.fell = 1; persist();
   $('endTitle').textContent = kind === 'dawn' ? '鸡鸣天亮' : kind === 'dead' ? '灯灭了' : '平安回镇';
   $('endLoot').innerHTML = got.length ? got.join('　') : '两手空空';
   $('stTime').textContent = fmt(Math.min(g.t, RUN_LEN)); $('stKills').textContent = g.kills; $('stLvl').textContent = '第 ' + g.lvl + ' 重';
@@ -1859,6 +1877,7 @@ function warmScene() {
   WARM.length = 0;
   const first = SCENE === 'shop' ? ['aj', 'zhou'] : ['aj', 'ghost', 'paper', 'gate', 'tomb1', 'tomb2', 'tomb3', 'grass', 'tree', 'banner', 'lamp', 'jiang', 'kid', 'bride', 'sedan', 'bearer', 'zhou'];
   for (const k of first) WARM.push(k);
+  if (SCENE !== 'shop' && typeof warmV14 === 'function') warmV14();
   if (SCENE === 'shop') for (const k of PS_KEYS) if (WARM.indexOf(k) < 0 && ['ghost', 'paper', 'jiang', 'bride', 'sedan', 'bearer', 'kid', 'young'].indexOf(k) < 0) WARM.push(k);
 }
 // The browser only does the real work of a freshly made canvas when it is first drawn somewhere, so each one is touched once here
@@ -1868,10 +1887,10 @@ function warmStep() {
   if (SCENE === 'shop' && BG.shop && BG.sc !== RS) { touch(shopBg()); return; }
   if (walkSheet()) { touch(WALK.c); return; }
   for (let n = 0; n < 2 && WARM.length; ) {
-    const k = WARM[0]; if (!PS[k]) { if (PS_KEYS.indexOf(k) < 0 && PROPS.indexOf(k) < 0) WARM.shift(); return; }
+    const k = WARM[0]; if (!PS[k]) { if (PS_KEYS.indexOf(k) < 0 && PROPS.indexOf(k) < 0 && V14_CHARS.indexOf(k) < 0 && V14_PROPS.indexOf(k) < 0) WARM.shift(); return; }
     WARM.shift(); if (PS[k].sc === RS) continue;
     touch(painted(k).c); n++;
-    if (SCENE !== 'shop' && (k === 'ghost' || k === 'paper' || k === 'jiang' || k === 'bride')) touch(flashOf(PS[k]));
+    if (SCENE !== 'shop' && (k === 'ghost' || k === 'paper' || k === 'jiang' || k === 'bride' || V14_FLASH.indexOf(k) >= 0)) touch(flashOf(PS[k]));
   }
 }
 // the shop painting, resampled once to the size it is shown at (drawing 2400 px down to the window every frame is wasted work)
@@ -2098,7 +2117,7 @@ function mkIcon(id, sp, h) {
   const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(sp.c, 0, 0, sp.w, h, 0, 0, sp.w * 3, h * 3);
   return ICON[id] = c.toDataURL();
 }
-const sprIcon = k => LOOTKIND[k] ? pkIcon(k) : mkIcon('s' + k, SPR[k]);
+const sprIcon = k => ICONART[k] ? iconArt(k) : LOOTKIND[k] ? pkIcon(k) : mkIcon('s' + k, SPR[k]);
 const faceIcon = k => mkIcon('c' + k, CH[k].f[0], 13);
 const img = (src, cls) => '<img class="' + (cls || 'ic') + (PKURL[src] ? ' sm' : '') + '" alt="" src="' + src + '">';
 function banish(g, x, y, R) {
@@ -2115,7 +2134,8 @@ function genCustomers() {
   if (SAVE.day === 1) list.push({ who: '王婆', sp: 'wang', lines: ['给我家老头子烧点元宝，他在下面手头紧。'], thanks: '好孩子。', want: { yb: 2 }, pay: 20 });
   if (SAVE.day >= 2 && !f.horse) list.push({ who: '李嫂', sp: 'li', lines: ['阿烬……给小满扎一匹纸马吧。', '他生前，最想骑马。'], want: { ma: 1 }, pay: 55, flag: 'horse', story: true });
   if (f.xiaoman && !f.temple) list.push({ who: '庙祝', sp: 'zhu', lines: ['想听三十年前的事？', '先把十五法事要用的东西备齐。'], want: { dl: 2, xz: 2 }, pay: 60, flag: 'temple', story: true });
-  const pool = WALKINS.slice();
+  chapCustomers(list);
+  const pool = WALKINS.filter(w => !list.some(c => c.sp === w.sp));
   for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
   const total = SAVE.day === 1 ? 2 : 3;
   while (list.length < total && pool.length) list.push(pool.pop());
@@ -2123,7 +2143,7 @@ function genCustomers() {
 }
 const wantHtml = w => Object.keys(w).map(k => img(sprIcon('g_' + k)) + '×' + w[k]).join(' ');
 const canDeliver = c => Object.keys(c.want).every(k => SAVE.goods[k] >= c.want[k]);
-const canCraft = id => Object.keys(GOODS[id].need).every(k => SAVE.mats[k] >= GOODS[id].need[k]);
+const canCraft = id => !(GOODS[id].gift && SAVE.goods[id] > 0) && Object.keys(GOODS[id].need).every(k => SAVE.mats[k] >= GOODS[id].need[k]);
 function refreshWants() {
   if (SCENE !== 'shop' || !SAVE.cust) return;
   SAVE.cust.forEach((c, i) => {
@@ -2148,29 +2168,30 @@ const wanted = id => (SAVE.cust || []).reduce((n, c) => n + (c.done ? 0 : c.want
 const lackHtml = c => Object.keys(c.want).filter(k => SAVE.goods[k] < c.want[k]).map(k => GOODS[k].name + ' ×' + (c.want[k] - SAVE.goods[k])).join('、');
 function popHtml() {
   const k = POP.kind, go = (spot, txt, pri) => '<button class="sbtn' + (pri ? ' pri' : '') + '" data-act="goto" data-id="' + spot + '">' + (pri ? KEY('F') : '') + txt + '</button>';
-  if (k === 'help') return '<div class="prev set top"><b>画面</b>' + setBtnsHtml() + '<span>卡的话把画质换成“流畅”。右下角是每秒帧数</span></div><div class="helpgrid"><b>白天</b><span>' + KEY('W') + KEY('A') + KEY('S') + KEY('D') + ' 或方向键走动，也可以直接点地板</span><b></b><span>走到客人、案台、货架、墙上的灯、门的旁边，按 ' + KEY('F') + ' 或点一下</span><b></b><span>单子打开后：' + KEY('F') + ' 是红色按钮，' + KEY('1') + '–' + KEY('4') + ' 选第几行，' + KEY('Esc') + ' 关上</span>' +
+  if (k === 'help') return '<div class="prev set top"><b>画面</b>' + setBtnsHtml() + '<span>卡的话把画质换成“流畅”。右下角是每秒帧数</span></div><div class="prev set top"><b>曲子</b>' + dayTuneHtml() + '<span>白天铺子里放哪一首</span></div><div class="helpgrid"><b>白天</b><span>' + KEY('W') + KEY('A') + KEY('S') + KEY('D') + ' 或方向键走动，也可以直接点地板</span><b></b><span>走到客人、案台、货架、墙上的灯、门的旁边，按 ' + KEY('F') + ' 或点一下</span><b></b><span>单子打开后：' + KEY('F') + ' 是红色按钮，' + KEY('1') + '–' + KEY('4') + ' 选第几行，' + KEY('Esc') + ' 关上</span>' +
     '<b>夜里</b><span>' + KEY('W') + KEY('A') + KEY('S') + KEY('D') + ' 或方向键走动，武器自己出手</span><b></b><span>' + KEY('P') + ' 暂停，' + KEY('F') + ' 全屏，升级时按 ' + KEY('1') + KEY('2') + KEY('3') + ' 选</span>' +
     '<b>手机</b><span>白天点人和东西；夜里按住屏幕拖着走。横过来屋子更大</span><b>对话</b><span>点一下或按空格：先把这句显示完，再到下一句</span></div>' +
-    '<div class="prev"><b>分镜</b><span>开场和四个结局的漫画，先放在这里给你看</span><div class="acts">' + [['open', '开场'], ['end1', '《落灯》'], ['end2', '《长明》'], ['end3', '《封门》'], ['end4', '《换灯》']].map(([k, t]) => '<button class="sbtn" data-act="comic" data-id="' + k + '">' + t + '</button>').join('') + '</div></div>';
+    '<div class="prev"><b>分镜</b><span>开场和四个结局的漫画。正式的结局在七月十五那一夜</span><div class="acts">' + [['open', '开场'], ['end1', '《落灯》'], ['end2', '《长明》'], ['end3', '《封门》'], ['end4', '《换灯》']].map(([k, t]) => '<button class="sbtn" data-act="comic" data-id="' + k + '">' + t + '</button>').join('') + '</div></div>';
+  if (k === 'book') return bookHtml();
   if (k === 'cust') {
     const c = SAVE.cust[POP.i], ok = canDeliver(c);
     return '<div class="who"><span class="face pf"><img alt="" src="art/' + c.sp + '_b.webp"></span><div class="rmain"><div class="rsub">“' + c.lines[0] + '”</div></div></div>' +
       '<div class="wants">' + Object.keys(c.want).map(g => '<div class="want1">' + img(sprIcon('g_' + g)) + GOODS[g].name + ' ×' + c.want[g] +
         '<span class="have' + (SAVE.goods[g] >= c.want[g] ? ' ok' : '') + '">货架上有 ' + SAVE.goods[g] + '</span></div>').join('') + '</div>' +
-      '<div class="payline">' + img(sprIcon('coin')) + '付 <b>' + c.pay + '</b> 文' + (ok ? '' : '<span class="lack">还差 ' + lackHtml(c) + '</span>') + '</div>' +
+      '<div class="payline">' + (c.heart ? '这一单不收钱' : img(sprIcon('coin')) + '付 <b>' + c.pay + '</b> 文') + (ok ? '' : '<span class="lack">还差 ' + lackHtml(c) + '</span>') + '</div>' +
       '<div class="acts"><button class="sbtn pri" data-act="deliver" data-i="' + POP.i + '"' + (ok ? '' : ' disabled') + '>' + (ok ? KEY('F') : '') + '交货</button>' + (ok ? '' : go('desk', '去案台扎', true)) + '</div>';
   }
   if (k === 'desk') {
-    const any = Object.keys(GOODS).some(canCraft), main = Object.keys(GOODS).find(id => wanted(id) > SAVE.goods[id] && canCraft(id));
-    return Object.keys(GOODS).map((id, n) => {
+    const GK = goodKeys(), any = GK.some(canCraft), main = GK.find(id => wanted(id) > SAVE.goods[id] && canCraft(id));
+    return GK.map((id, n) => {
       const gd = GOODS[id], w = wanted(id);
-      return '<div class="row">' + img(sprIcon('g_' + id), 'gi') + '<div class="rmain"><div class="rname">' + gd.name + ' <span class="rsub">现有 ' + SAVE.goods[id] + '</span>' + (w > SAVE.goods[id] ? '<em>客人要 ' + w + '</em>' : '') +
+      return '<div class="row">' + img(sprIcon('g_' + id), 'gi') + '<div class="rmain"><div class="rname">' + gd.name + ' <span class="rsub">现有 ' + SAVE.goods[id] + '</span>' + (w > SAVE.goods[id] ? '<em>客人要 ' + w + '</em>' : gd.gift ? '<em>回门礼</em>' : '') +
         '</div><div class="rsub">' + Object.keys(gd.need).map(m => '<span class="' + (SAVE.mats[m] >= gd.need[m] ? '' : 'no') + '">' + img(sprIcon(m)) + MATS[m].name + ' ' + gd.need[m] + '</span>').join(' ') +
-        '</div></div><button class="sbtn' + (id === main ? ' pri' : '') + '" data-act="craft" data-id="' + id + '"' + (canCraft(id) ? '' : ' disabled') + '>' + KEY(id === main ? 'F' : n + 1) + '扎一件</button></div>';
+        '</div></div><button class="sbtn' + (id === main ? ' pri' : '') + '" data-act="craft" data-id="' + id + '"' + (canCraft(id) ? '' : ' disabled') + '>' + (id === main ? KEY('F') : n < 5 ? KEY(n + 1) : '') + (gd.gift && SAVE.goods[id] > 0 ? '备好了' : '扎一件') + '</button></div>';
     }).join('') + (any ? '' : '<div class="tipline">材料用完了。夜里巡夜能捡到竹篾、彩纸和香灰。</div>');
   }
   if (k === 'shelf') {
-    const ids = Object.keys(GOODS).filter(id => SAVE.goods[id] > 0);
+    const ids = Object.keys(GOODS).filter(id => SAVE.goods[id] > 0 && !GOODS[id].gift);
     if (!ids.length) return '<div class="tipline">货架上还空着。</div><div class="acts">' + go('desk', '去案台扎', true) + '</div>';
     return ids.map((id, n) => {
       const gd = GOODS[id], w = wanted(id);
@@ -2197,7 +2218,7 @@ function placePop() {
   const el = $('pop'), cust = POP.kind === 'cust'; el.classList.toggle('tail', cust && innerWidth >= 700);
   if (innerWidth < 700) { el.style.left = el.style.top = ''; return; }
   const w = el.offsetWidth, h = el.offsetHeight, top = (ROOM.bar || 40) - 4, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v)); let x, y;
-  if (POP.kind === 'help') { x = (innerWidth - w) / 2; y = Math.max(top, (innerHeight - h) / 2); }
+  if (POP.kind === 'help' || POP.kind === 'book') { x = (innerWidth - w) / 2; y = Math.max(top, (innerHeight - h) / 2); }
   else if (cust) {   // a customer's order opens over their head like a large speech bubble
     const a = custA[POP.i]; if (!a) return;
     const ax = (a.x - CAMX) * SC; x = cl(ax - w / 2, 8, innerWidth - w - 8); y = Math.max(top, (a.y - (a._h || 40) - CAMY) * SC - h - 16);
@@ -2210,7 +2231,7 @@ function renderPop() {
   if (POP.kind === 'cust') { const c = SAVE.cust && SAVE.cust[POP.i]; if (!c || c.done || !custA[POP.i]) return closePop(); }
   const act = document.activeElement, key = act && act.closest && act.closest('#pop') && act.dataset.act ? '[data-act="' + act.dataset.act + '"]' + (act.dataset.id ? '[data-id="' + act.dataset.id + '"]' : '') : '';
   const c = POP.kind === 'cust' ? SAVE.cust[POP.i] : null;
-  $('popTitle').innerHTML = c ? c.who + (c.story ? '<em>要紧</em>' : '') : POP.kind === 'help' ? '怎么玩' : SPOT[POP.kind].name;
+  $('popTitle').innerHTML = c ? c.who + (c.story ? '<em>要紧</em>' : '') : POP.kind === 'help' ? '怎么玩' : POP.kind === 'book' ? '聘礼账本' : SPOT[POP.kind].name;
   $('popBody').innerHTML = popHtml(); placePop();
   if (key) { const b = $('popBody').querySelector(key); (b && !b.disabled ? b : $('pop')).focus(); }
 }
@@ -2326,8 +2347,9 @@ function renderPanel() {
   if (!SAVE.cust) return;
   $('shopDay').textContent = '七月' + dayName(SAVE.day);
   $('shopMoney').innerHTML = img(sprIcon('coin')) + ' <b>' + SAVE.money + '</b> 文';
-  $('matLine').innerHTML = Object.keys(MATS).map(k => '<span>' + img(sprIcon(k)) + MATS[k].name + ' <b>' + SAVE.mats[k] + '</b></span>').join('');
-  $('goodLine').innerHTML = Object.keys(GOODS).map(k => '<span' + (SAVE.goods[k] ? '' : ' class="zero"') + '>' + img(sprIcon('g_' + k)) + GOODS[k].name + ' <b>' + SAVE.goods[k] + '</b></span>').join('');
+  $('matLine').innerHTML = matKeys().map(k => '<span>' + img(sprIcon(k)) + MATS[k].name + ' <b>' + SAVE.mats[k] + '</b></span>').join('');
+  $('goodLine').innerHTML = barGoods().map(k => '<span' + (SAVE.goods[k] ? '' : ' class="zero"') + '>' + img(sprIcon('g_' + k)) + GOODS[k].name + ' <b>' + SAVE.goods[k] + '</b></span>').join('');
+  $('bookBtn').hidden = !SAVE.flags.c2; $('bookBtn').textContent = '账本 ' + heartN() + '/7 · 礼 ' + giftN() + '/3';
   ROOM.bar = $('shopBar').offsetHeight || ROOM.bar || 0;
   $('spots').classList.toggle('new', SAVE.guide !== undefined && SAVE.guide < 4);
   renderPop();
@@ -2378,7 +2400,8 @@ async function deliver(i) {
   if (!a) return;
   const ep = EPOCH; clearBubble(a); hop(AJ, 50);
   part(G, a.x, a.y - 12, '#ffd866', 8, 46, .6);
-  if (c.flag === 'horse') await runScene(() => horseScene(a));
+  if (c.scene && CHS[c.scene]) { await runScene(() => CHS[c.scene](a, c)); renderPanel(); }
+  else if (c.flag === 'horse') await runScene(() => horseScene(a));
   else if (c.flag === 'temple') { await runScene(() => templeScene(i)); return; }
   else {
     hop(a); emote(a, c.sp === 'wang' ? 'heart' : '♪', 1.3);
@@ -2427,6 +2450,7 @@ cv.addEventListener('pointermove', e => {
 cv.addEventListener('pointerleave', () => { HOVER = null; });
 addEventListener('keydown', e => { if (e.code === 'Escape' && POP) closePop(); });
 $('near').addEventListener('click', shopAct);
+$('bookBtn').addEventListener('click', () => { if (POP && POP.kind === 'book') closePop(); else if (!CS.on && SCENE === 'shop') { SHOPGO++; openPop('book'); } });
 $('helpBtn').addEventListener('click', () => { if (POP && POP.kind === 'help') closePop(); else if (!CS.on && SCENE === 'shop') { SHOPGO++; openPop('help'); } });
 $('fullBtn').addEventListener('click', () => { try { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); } catch (err) {} });
 const SHELF = { yb: [-70, -62, 9, 6], xz: [12, -62, 9, 6], dl: [-70, -45, 10, 5], ma: [16, -45, 24, 2] };
@@ -2553,7 +2577,7 @@ async function zhouMorning() {
   const key0 = f.bride ? 'bride' : f.temple ? 'temple' : f.xiaoman ? 'xiaoman' : f.horse ? 'horse' : SAVE.day >= 2 ? 'cry' : '';
   const key = !key0 || SAVE.zhouSaid === key0 ? '' : key0, fell = SAVE.fell, tip = !SAVE.bodyTip && SAVE.day >= 2, ask = !!f.soul && !SAVE.soulSaid;
   SAVE.zhouDay = SAVE.day;
-  if (!key && !fell && !tip && !ask) { persist(); return; }
+  if (!key && !fell && !tip && !ask && !chapKey()) { persist(); return; }
   if (key) SAVE.zhouSaid = key;
   const gift = fell && (SAVE.charm || 0) < CHARM_MAX;
   SAVE.fell = 0; if (gift) SAVE.charm = (SAVE.charm || 0) + 1; if (tip) SAVE.bodyTip = 1; if (ask) SAVE.soulSaid = 1;
@@ -2589,7 +2613,6 @@ async function zhouMorning() {
     AJ.carry = 'bell'; sfx('motif'); await emote(z, '!', .8);
     await say(z, '陆师傅的铃！'); await say(AJ, '还是温的。');
     await say(z, '那他就还活着……在乱葬岗深处。'); AJ.carry = null;
-    await caption('试玩到此 · 未完待续', 2.6);
   }
   if (tip) {
     await say(z, '光靠一把木剑，撑不到五更。');
@@ -2597,6 +2620,7 @@ async function zhouMorning() {
     await say(z, '身上也得护着：符、香囊、布鞋，别舍不得钱。');
     GEARTAB = 0; $('spots').classList.add('new'); setTimeout(() => $('spots').classList.remove('new'), 9000);
   }
+  await chapZhou(z);
   await walk(z, DOOR.x, DOOR.y, 54); dropActor(z);
 }
 async function horseScene(a) {
@@ -2778,6 +2802,7 @@ const SOUL_NAME = { name: '迷路的魂' };
 function nightStory(g, dt) {
   const p = g.p;
   if ((g.errand || '') !== ERRAND) errand(g.errand);
+  chapNight(g, dt); if (g.escort || g.state !== 'play') return;
   if (!g.said && g.t > 2.6 && SAVE.guide >= 99) {
     g.said = true;
     if (g.bride) { note(p, '四更，她会来。先把本事攒够。', 3.4); errand('四更 · 红衣新娘会来'); }
@@ -3300,7 +3325,7 @@ function musicMode() {
   if (AU.story) return AU.story === 'hush' ? '' : AU.story;
   if (SCENE !== 'shop' && G && G.state === 'lost' && !$('startScreen').classList.contains('on')) return 'lamentSoft';
   if ($('startScreen').classList.contains('on') || $('galScreen').classList.contains('on')) return 'title';
-  if (SCENE === 'shop') return 'shop';
+  if (SCENE === 'shop') return dayTrack();
   return G && (G.state === 'won' || G.state === 'lost' || $('endScreen').classList.contains('on')) ? '' : 'night';
 }
 function nightTension() { const g = G; if (!g) return 0; if (g.enemies.some(e => e.type === 'boss')) return 4; return CS.on ? Math.min(1, g.stage || 0) : Math.min(3, g.stage || 0); }
@@ -3350,6 +3375,55 @@ setSound(AU.on);
     const act = b.dataset && b.dataset.act; sfx(act === 'craft' ? 'craft' : act === 'sell' || act === 'deliver' ? 'coin' : act === 'perm' ? 'buy' : act === 'night' ? 'door' : 'tick');
   }, true);
 }
+/* ---------- v14: three more tunes for the shop by day (the person asked for a few to try); the night music is untouched ---------- */
+SCORE.s2A = score('D5:.5 E5:.5 D5:.5 B4:.5 A4:1 B4:1 | G4:.5 A4:.5 B4:.5 D5:.5 E5:2 | D5:.5 E5:.5 G5:1 E5:.5 D5:.5 B4:1 | A4:.5 B4:.5 A4:.5 G4:.5 E4:2 | G4:.5 A4:.5 B4:1 D5:.5 B4:.5 A4:1 | B4:.5 D5:.5 E5:.5 G5:.5 E5:1 D5:1 | B4:.5 A4:.5 G4:.5 A4:.5 B4:1 A4:1 | G4:3 r:1');
+SCORE.s2B = score('E5:1.5 G5:.5 E5:1 D5:1 | B4:2 D5:2 | E5:1 D5:.5 B4:.5 A4:2 | G4:1 A4:1 B4:2 | D5:1.5 E5:.5 G5:2 | A5:1 G5:1 E5:2 | D5:1 B4:.5 A4:.5 G4:1 A4:1 | G4:4');
+SCORE.s2Bass = score('G2:2 D3:2 | E3:2 B2:2 | G2:2 D3:2 | A2:2 E3:2 | G2:2 D3:2 | E3:2 B2:2 | A2:2 D3:2 | G2:2 D3:2');
+SCORE.s3A = score('E4:2 G4:1 A4:1 | B4:3 A4:1 | G4:2 E4:2 | D4:4 | E4:1 G4:1 B4:2 | D5:3 B4:1 | A4:2 G4:1 E4:1 | E4:4');
+SCORE.s3B = score('B4:2 D5:2 | E5:3 D5:1 | B4:1 A4:1 G4:2 | A4:4 | G4:1 A4:1 B4:1 D5:1 | E5:2 B4:2 | A4:1 G4:1 E4:1 D4:1 | E4:4');
+SCORE.s3Bass = score('E2:4 | G2:4 | A2:4 | B2:4 | E2:4 | G2:4 | A2:2 B2:2 | E2:4');
+SCORE.s4A = score('C5:1 A4:1 G4:1 | F4:2 G4:1 | A4:1 C5:1 D5:1 | C5:3 | D5:1 C5:1 A4:1 | G4:2 A4:1 | F4:1 G4:1 A4:1 | G4:3 | C5:1 A4:1 G4:1 | F4:2 G4:1 | A4:1 C5:1 D5:1 | F5:3 | D5:1 C5:1 A4:1 | G4:1 A4:1 G4:1 | F4:2 G4:1 | F4:3');
+const S4ROOT = ['F3', 'F3', 'D3', 'C3', 'D3', 'C3', 'D3', 'C3', 'F3', 'F3', 'D3', 'D3', 'D3', 'C3', 'C3', 'F3'].map(n => NOTE[n]);
+// 晨市: brisk and bright, flute over plucked strings, the clappers of a street already awake (G gong mode)
+TRACK.shop2 = function (B, bar, t) {
+  const beat = 60 / 84, i = bar % 8, sec = (bar >> 3) % 4, h = n => hsh(bar * 7.7 + n);
+  const pl = (ev, vel, oct) => ev.forEach(([b, f, l], n) => pluck(B, f * (oct || 1), t + b * beat + (h(n) - .5) * .012, vel * (.88 + h(n + 30) * .24), 1 + l * .8));
+  const fl = (ev, vel) => { for (const [b, f, l] of ev) flute(B, f, t + b * beat, l * beat * .9, vel); };
+  for (const [b, f] of SCORE.s2Bass[i]) pluck(B, f, t + b * beat, .5, 2.4);
+  wood(B, t + beat, .12, 980); wood(B, t + 3 * beat, .12, 980); if (i % 2) wood(B, t + 2.5 * beat, .08, 1250);
+  if (sec === 0) pl(SCORE.s2A[i], .8);
+  else if (sec === 1) { fl(SCORE.s2A[i], .5); for (let n = 0; n < 4; n++) pluck(B, SCORE.s2Bass[i][n >> 1][1] * (n % 2 ? 3 : 2), t + (n + .5) * beat, .22, .7); }
+  else if (sec === 2) { fl(SCORE.s2B[i], .52); pl(SCORE.s2B[i], .22, .5); if (i % 4 === 0) bell(B, NOTE.D6, t, .12, 3); }
+  else { pl(SCORE.s2A[i], .74); fl(SCORE.s2A[i], .3); if (i === 7) bell(B, NOTE.G5, t + 3 * beat, .2, 3); }
+  return 4 * beat;
+};
+// 檐下: slow and still, one plucked string at a time with a held note under it; the shop on a day when nobody comes (E yu mode)
+TRACK.shop3 = function (B, bar, t) {
+  const beat = 60 / 58, i = bar % 8, sec = (bar >> 3) % 3, h = n => hsh(bar * 3.9 + n);
+  const ev = sec === 1 ? SCORE.s3B[i] : SCORE.s3A[i];
+  for (const [b, f, l] of SCORE.s3Bass[i]) { pad(B, f * 2, t + b * beat, l * beat, .16); pad(B, f * 3, t + b * beat, l * beat, .08); pluck(B, f, t + b * beat, .42, 4); }
+  ev.forEach(([b, f, l], n) => { const at = t + b * beat + (h(n) - .5) * .02; pluck(B, f, at, .78 * (.9 + h(n + 9) * .2), 2 + l); if (l >= 2 && h(n + 50) < .5) pluck(B, f * 2, at + beat * .5, .16, 1.6); });
+  if (sec === 2) { let prev = 0; for (const [b, f, l] of SCORE.s3B[i]) { erhu(B, f / 2, t + b * beat, l * beat * .95, .24, prev); prev = f / 2; } }
+  if (i % 4 === 3) bell(B, NOTE.B5, t + 2 * beat, .1, 4);
+  return 4 * beat;
+};
+// 扎纸谣: a lilting three-beat work song for hands that are busy folding paper (F gong mode)
+TRACK.shop4 = function (B, bar, t) {
+  const beat = 60 / 104, i = bar % 16, sec = (bar >> 4) % 3, h = n => hsh(bar * 6.1 + n), r = S4ROOT[i];
+  pluck(B, r, t, .5, 2); pluck(B, r * 2, t + beat, .2, .8); pluck(B, r * 3, t + beat, .16, .8); pluck(B, r * 2, t + 2 * beat, .17, .8); pluck(B, r * 3, t + 2 * beat, .13, .8);
+  const ev = SCORE.s4A[i];
+  if (sec !== 1) ev.forEach(([b, f, l], n) => pluck(B, f, t + b * beat + (h(n) - .5) * .012, .78 * (.9 + h(n + 7) * .2), 1 + l * .7));
+  if (sec >= 1) for (const [b, f, l] of ev) flute(B, f, t + b * beat, l * beat * .9, sec === 1 ? .5 : .3);
+  if (i % 4 === 0) wood(B, t, .1, 1050); if (i === 15) bell(B, NOTE.C6, t + beat, .16, 3);
+  return 3 * beat;
+};
+const DAYTUNES = [['shop', '铺子'], ['shop2', '晨市'], ['shop3', '檐下'], ['shop4', '扎纸谣']];
+let DAYTUNE = -1;   // -1: a different one each day
+try { const v = +localStorage.getItem('luodeng-daytune'); if (v >= 1 && v <= DAYTUNES.length) DAYTUNE = v - 1; } catch (e) {}
+const dayTrack = () => DAYTUNES[DAYTUNE >= 0 ? DAYTUNE : (SAVE.day - 1) % DAYTUNES.length][0];
+function setDayTune(n) { DAYTUNE = n; try { localStorage.setItem('luodeng-daytune', n < 0 ? '0' : String(n + 1)); } catch (e) {} }
+const dayTuneHtml = () => '<button class="sbtn' + (DAYTUNE < 0 ? ' pri' : '') + '" data-act="tune" data-id="-1">每天换</button>' + DAYTUNES.map(([k, nm], n) => '<button class="sbtn' + (DAYTUNE === n ? ' pri' : '') + '" data-act="tune" data-id="' + n + '">' + nm + '</button>').join('');
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-act="tune"]'); if (!b) return; e.stopPropagation(); setDayTune(+b.dataset.id); for (const x of document.querySelectorAll('[data-act="tune"]')) x.classList.toggle('pri', +x.dataset.id === DAYTUNE); }, true);
 /* ---------- v13: painted pickups, way markers, cached text, frame counter ---------- */
 // Everything that used to be a pixel block or a per-frame path (soul wisps, dropped materials, coins, talismans, shadows,
 // damage numbers) is painted once into a small canvas at the screen's resolution and then stamped. It looks finer, and a
@@ -3366,11 +3440,11 @@ const PKDEF = {
   peach: { w: 11, h: 13, ax: 5.5, ay: 12 },
   fu:    { w: 11, h: 6,  ax: 5.5, ay: 3 },
   shadow: { w: 16, h: 5, ax: 8, ay: 2.5 },
-  wayGate: { w: 16, h: 16, ax: 8, ay: 8 }, wayKid: { w: 16, h: 16, ax: 8, ay: 8 }, waySoul: { w: 16, h: 16, ax: 8, ay: 8 },
-  tipGate: { w: 6, h: 8, ax: 0, ay: 4 }, tipKid: { w: 6, h: 8, ax: 0, ay: 4 }, tipSoul: { w: 6, h: 8, ax: 0, ay: 4 },
+  wayGate: { w: 16, h: 16, ax: 8, ay: 8 }, wayKid: { w: 16, h: 16, ax: 8, ay: 8 }, waySoul: { w: 16, h: 16, ax: 8, ay: 8 }, wayGoal: { w: 16, h: 16, ax: 8, ay: 8 },
+  tipGate: { w: 6, h: 8, ax: 0, ay: 4 }, tipKid: { w: 6, h: 8, ax: 0, ay: 4 }, tipSoul: { w: 6, h: 8, ax: 0, ay: 4 }, tipGoal: { w: 6, h: 8, ax: 0, ay: 4 },
   markGate: { w: 10, h: 9, ax: 5, ay: 9 }
 };
-const WAYCOL = { Gate: '#e8c56a', Kid: '#7fd0ff', Soul: '#cfeaff' };
+const WAYCOL = { Gate: '#e8c56a', Kid: '#7fd0ff', Soul: '#cfeaff', Goal: '#ff9a7a' };
 const shade = (x, cx, cy, rx) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, rx); g.addColorStop(0, 'rgba(0,0,0,.42)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.save(); x.translate(0, cy * .72); x.scale(1, .28); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rx, 0, TAU); x.fill(); x.restore(); };
 const inkFill = (x, fill, lw) => { x.fillStyle = fill; x.fill(); x.strokeStyle = INK; x.lineWidth = lw || .45; x.stroke(); };
 function drawSoul(x, d, big) {
@@ -3461,8 +3535,8 @@ const PKDRAW = {
     x.fillStyle = '#c23b2e'; x.beginPath(); x.arc(5.5, 3, .5, 0, TAU); x.fill();
   },
   shadow: (x, d) => { const g = x.createRadialGradient(8, 8, 0, 8, 8, 8); g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(.6, 'rgba(0,0,0,.26)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.scale(1, 5 / 16); x.fillStyle = g; x.fillRect(0, 0, 16, 16); },
-  wayGate: (x, d) => wayBadge(x, 'Gate'), wayKid: (x, d) => wayBadge(x, 'Kid'), waySoul: (x, d) => wayBadge(x, 'Soul'),
-  tipGate: (x, d) => wayTip(x, 'Gate'), tipKid: (x, d) => wayTip(x, 'Kid'), tipSoul: (x, d) => wayTip(x, 'Soul'),
+  wayGate: (x, d) => wayBadge(x, 'Gate'), wayKid: (x, d) => wayBadge(x, 'Kid'), waySoul: (x, d) => wayBadge(x, 'Soul'), wayGoal: (x, d) => wayBadge(x, 'Goal'),
+  tipGate: (x, d) => wayTip(x, 'Gate'), tipKid: (x, d) => wayTip(x, 'Kid'), tipSoul: (x, d) => wayTip(x, 'Soul'), tipGoal: (x, d) => wayTip(x, 'Goal'),
   markGate: (x, d) => {   // the mark that bobs over the 牌坊 while it is on screen
     x.beginPath(); x.moveTo(1, 1); x.lineTo(9, 1); x.lineTo(5, 8.2); x.closePath(); x.fillStyle = WAYCOL.Gate; x.fill(); x.strokeStyle = 'rgba(10,8,6,.9)'; x.lineWidth = .7; x.stroke();
     x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.moveTo(2.4, 1.8); x.lineTo(5, 1.8); x.lineTo(3.9, 3.6); x.closePath(); x.fill();
@@ -3481,6 +3555,12 @@ function wayBadge(x, k) {
   x.strokeStyle = col; x.lineWidth = .8; x.stroke();
   x.strokeStyle = 'rgba(255,255,255,.14)'; x.lineWidth = .4; x.beginPath(); x.arc(8, 8, 5.9, 0, TAU); x.stroke();
   if (k === 'Gate') gateGlyph(x, col);
+  else if (k === 'Goal') {   // tonight's errand: a red lantern
+    x.strokeStyle = col; x.lineWidth = .6; x.beginPath(); x.moveTo(8, 2.6); x.lineTo(8, 4.2); x.stroke();
+    const g = x.createRadialGradient(8, 8.2, .5, 8, 8.2, 4); g.addColorStop(0, '#ffd9a0'); g.addColorStop(.55, '#e0503c'); g.addColorStop(1, '#8e2a22');
+    x.beginPath(); x.ellipse(8, 8.2, 3.1, 3.7, 0, 0, TAU); x.fillStyle = g; x.fill(); x.strokeStyle = 'rgba(30,10,8,.8)'; x.lineWidth = .4; x.stroke();
+    x.fillStyle = col; x.fillRect(6.6, 4, 2.8, .8); x.fillRect(6.6, 11.6, 2.8, .8); x.fillRect(7.7, 12.4, .6, 1.5);
+  }
   else { x.save(); x.translate(3.5, 1.2); drawSoul(x, { w: 9, h: 11, ax: 4.5, ay: 7.8 }, false); x.restore(); }
 }
 function wayTip(x, k) { x.beginPath(); x.moveTo(.5, .8); x.lineTo(5.4, 4); x.lineTo(.5, 7.2); x.quadraticCurveTo(1.8, 4, .5, .8); x.closePath(); x.fillStyle = WAYCOL[k]; x.fill(); x.strokeStyle = 'rgba(10,8,6,.9)'; x.lineWidth = .5; x.stroke(); }
@@ -3544,11 +3624,12 @@ if (document.fonts && document.fonts.addEventListener) document.fonts.addEventLi
 
 /* a way marker: while its target is off the screen, a round badge sits on the screen edge in that direction, with an arrow
    tip and the distance in paces. The 牌坊 always has one (people get lost in the dark); it throbs when it is time to go home. */
-function wayMark(tx, ty, k, now, urgent) {
+function wayMark(tx, ty, k, now, urgent, name) {
   const p = G.p, sx = tx - CAMX, sy = ty - CAMY, d = Math.hypot(tx - p.x, ty - p.y);
   const ws = Math.max(1, Math.min(1.5, 2.9 / SC));   // phones show few pixels per game unit: draw the badge bigger there
   const mt = 66 / SC + 9 * ws, mb = 14 / SC + 9 * ws, ms = 10 / SC + 9 * ws;
   if (sx > ms - 4 && sx < VW - ms + 4 && sy > 6 && sy < VH - mb + 4) {
+    if (k === 'Goal' && d > 60) drawTxt('▼ ' + name, sx, sy - 58 + Math.sin(now * 4) * 1.6, 5.4 * ws, WAYCOL.Goal, true);
     if (k === 'Gate' && d > 40) {
       // the gate is in view: name it, above when there is room, under its feet when it stands at the top edge
       if (sy - 70 > 62 / SC) { const by = sy - 54 + Math.sin(now * 4) * 1.6; stamp('markGate', sx, by, false); drawTxt('牌坊', sx, by - 14, 5.6 * ws, WAYCOL.Gate, true); }
@@ -3567,7 +3648,7 @@ function wayMark(tx, ty, k, now, urgent) {
   ctx.save(); ctx.rotate(ang); ctx.drawImage(T.c, 7.6, -T.ay, T.w, T.h); ctx.restore();
   ctx.drawImage(B.c, -B.ax, -B.ay, B.w, B.h);
   ctx.restore();
-  const lab = (k === 'Gate' ? '牌坊 ' : '') + Math.max(1, Math.round(d / 10)) + '步', lc = urgent ? '#ffb39a' : WAYCOL[k], lw = txt(lab, 4.8 * ws, lc, false).w / 2 + 1;
+  const lab = (k === 'Gate' ? '牌坊 ' : name ? name + ' ' : '') + Math.max(1, Math.round(d / 10)) + '步', lc = urgent ? '#ffb39a' : WAYCOL[k], lw = txt(lab, 4.8 * ws, lc, false).w / 2 + 1;
   drawTxt(lab, Math.max(lw, Math.min(VW - lw, bx)), by + (by > VH * .6 ? -12 : 12) * ws, 4.8 * ws, lc, false);
 }
 function wayMarks(g, now) {
@@ -3575,6 +3656,7 @@ function wayMarks(g, now) {
   wayMark(GATE.x, GATE.y, 'Gate', now, p.hp < p.maxhp * .35 || carried >= g.cap);
   if (g.npc && !g.npc.gone) wayMark(g.npc.x, g.npc.y, 'Kid', now, false);
   if (g.soul && g.soul.st === 'wait') wayMark(g.soul.a.x, g.soul.a.y, 'Soul', now, false);
+  if (g.goal && (!g.goal.done || g.goal.kind === 'esc')) wayMark(g.goal.x, g.goal.y, 'Goal', now, false, g.goal.name);
 }
 
 /* frame counter and picture quality: both can be switched in the 怎么玩 slip and on the pause screen.
@@ -3612,6 +3694,619 @@ function setQ(m) {
 const nextQ = () => setQ(QMODE === 'auto' ? 'fast' : QMODE === 'fast' ? 'sharp' : 'auto');
 const setBtnsHtml = () => '<button class="sbtn" data-act="fps">帧数显示：' + (FPS_ON ? '开' : '关') + '</button><button class="sbtn" data-act="qmode">画质：' + QNAME[QMODE] + '</button>';
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-act="fps"],[data-act="qmode"]'); if (!b) return; e.stopPropagation(); if (b.dataset.act === 'fps') setFps(!FPS_ON); else nextQ(); }, true);
+/* ---------- v14: one night map with places, old landmarks and lantern roads ---------- */
+// The patrol always leaves from the 牌坊. Each chapter's place lies in its own direction, with its own ground, a big landmark and
+// its own clutter. A road of lit lantern poles runs from the 牌坊 to every place the story has opened, so nobody gets lost.
+const PLACES = {
+  river: { ch: 2, name: '河滩渡口', short: '渡口', x: 640, y: 200, R: 240, tile: 'g2', enemy: 'ni',
+    fixed: [['pier', 0, -18], ['boat', -84, 22], ['pailou', -150, 10], ['hdpile', 52, 30], ['net', 96, -30], ['reed', 130, 40], ['reed', -40, 70], ['reed', 30, -90]], scatter: ['reed', 'reed', 'hdpile'] },
+  loft: { ch: 3, name: '旧绣楼', short: '绣楼', x: -520, y: -200, R: 230, tile: 'g3', enemy: 'ya',
+    fixed: [['loft', 0, -30], ['frame', 66, 26], ['screen', -78, 20], ['pillar', -44, 56], ['pillar', 50, 60], ['drum', -20, 40], ['drum', 24, 40], ['trunk', 104, -6]], scatter: ['pillar', 'drum', 'trunk'] },
+  stage: { ch: 4, name: '老戏台', short: '戏台', x: -520, y: 360, R: 240, tile: 'g4', enemy: 'xi',
+    fixed: [['stage', 0, -34], ['crowd', -50, 40], ['crowd', 50, 40], ['bench', 0, 66], ['bench', -96, 70], ['gongs', -110, -10], ['box', 112, -4], ['flag', 150, 30], ['flag', -160, 40]], scatter: ['bench', 'flag', 'box'] },
+  hall: { ch: 5, name: '乱葬岗深处的喜堂', short: '喜堂', x: 0, y: 760, R: 250, tile: 'g5', enemy: 'jiao',
+    fixed: [['hall', 0, -40], ['altar', 0, 30], ['candle', -40, 20], ['candle', 40, 20], ['coffin', -110, 30], ['coffin', 118, 44], ['fan', -80, -20], ['fan', 84, -16], ['fan', -150, 70]], scatter: ['fan', 'coffin', 'candle'] }
+};
+const PLACE_KEYS = Object.keys(PLACES);
+// old things around the 牌坊 itself, so the graveyard has faces of its own
+const OLDMARKS = [['m_tree', -170, -110], ['m_well', 190, 70], ['m_shrine', -210, 150], ['m_stele', 44, -8], ['m_bridge', 330, 104], ['m_tree', 250, -220], ['m_shrine', 90, 380], ['m_stele', -280, 190], ['m_stele', -270, -100], ['m_stele', 6, 420]];
+const V14_CHARS = ['ni', 'shao', 'ya', 'xiniang', 'xi', 'ban', 'lang', 'yao'];
+const V14_PROPS = ['m_tree', 'm_bridge', 'm_well', 'm_shrine', 'm_stele', 'm_lamp', 'pier', 'boat', 'reed', 'pailou', 'hdpile', 'net', 'loft', 'frame', 'screen', 'pillar', 'drum', 'trunk', 'stage', 'bench', 'gongs', 'box', 'flag', 'crowd', 'hall', 'altar', 'candle', 'coffin', 'fan'];
+Object.assign(PS_H, { ni: 33, shao: 47, ya: 30, xiniang: 45, xi: 35, ban: 49, lang: 50, yao: 38,
+  m_tree: 84, m_bridge: 40, m_well: 36, m_shrine: 44, m_stele: 24, m_lamp: 42,
+  pier: 40, boat: 34, reed: 36, pailou: 70, hdpile: 16, net: 36, loft: 118, frame: 30, screen: 36, pillar: 46, drum: 15, trunk: 18,
+  stage: 104, bench: 13, gongs: 30, box: 19, flag: 72, crowd: 27, hall: 108, altar: 27, candle: 30, coffin: 22, fan: 62 });
+for (const k of V14_CHARS) { PS_SP[k] = k; if (!SPR[k]) SPR[k] = SPR.ghost; }
+function loadV14Art() {
+  const get = (src, done) => { const im = new Image(); im.onload = () => done(im); im.src = src; };
+  for (const k of V14_CHARS) get('art/' + k + '_s.webp', im => { PS[k] = { im, sc: 0 }; });
+  for (const k of V14_PROPS) get('art/p_' + k + '.webp', im => { PS[k] = { im, sc: 0 }; });
+  for (const k of PLACE_KEYS) { const t = PLACES[k].tile; get('art/bg_' + t + '.webp', im => { BG[t] = im; }); }
+}
+loadV14Art();
+const placeAt = (x, y) => { for (const k of PLACE_KEYS) { const P = PLACES[k]; if ((x - P.x) * (x - P.x) + (y - P.y) * (y - P.y) < P.R * P.R) return P; } return null; };
+const placeOpen = P => chap() >= P.ch;
+// lantern poles: every 62 units along the straight road from the 牌坊 to each opened place
+let ROADS = null, ROADS_CH = 0;
+function roads() {
+  const c = chap(); if (ROADS && ROADS_CH === c) return ROADS;
+  ROADS = []; ROADS_CH = c;
+  for (const k of PLACE_KEYS) {
+    const P = PLACES[k]; if (!placeOpen(P)) continue;
+    const dx = P.x - GATE.x, dy = P.y - GATE.y, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
+    for (let s = 58, n = 0; s < d - 70; s += 62, n++) { const side = n % 2 ? 1 : -1; ROADS.push({ x: GATE.x + ux * s - uy * 13 * side, y: GATE.y + uy * s + ux * 13 * side, flip: side > 0 }); }
+  }
+  return ROADS;
+}
+// ground of the places: their own tile, cut to a circle with a feathered rim
+function worldGround(camx, camy) {
+  for (const k of PLACE_KEYS) {
+    const P = PLACES[k], im = BG[P.tile]; if (!im) continue;
+    const cx = P.x - camx, cy = P.y - camy; if (cx < -P.R - 20 || cx > VW + P.R + 20 || cy < -P.R - 20 || cy > VH + P.R + 20) continue;
+    if (!P.pat) P.pat = ctx.createPattern(im, 'repeat');
+    const q = 150 / im.width;
+    for (const [dr, al] of [[14, .4], [0, 1]]) {
+      ctx.save(); ctx.globalAlpha = al; ctx.beginPath(); ctx.arc(cx, cy, P.R + dr, 0, TAU); ctx.clip();
+      ctx.imageSmoothingEnabled = true; ctx.translate(-camx, -camy); ctx.scale(q, q); ctx.fillStyle = P.pat; ctx.fillRect(camx / q, camy / q, VW / q + 1, VH / q + 1); ctx.restore();
+    }
+  }
+}
+// which scattered thing (if any) stands on this cell of the hash grid; null keeps the graveyard's own choice
+function worldScatter(x, y, k) {
+  for (const key of PLACE_KEYS) {
+    const P = PLACES[key], d2 = (x - P.x) * (x - P.x) + (y - P.y) * (y - P.y);
+    if (d2 < (P.R + 10) * (P.R + 10)) { if (d2 < 150 * 150 || k >= 14) return ''; return P.scatter[k % P.scatter.length]; }
+  }
+  return null;
+}
+const WLIT = [];
+function worldScenery(scenery, camx, camy) {
+  WLIT.length = 0;
+  const on = (x, y, m) => x - camx > -m && x - camx < VW + m && y - camy > -m - 20 && y - camy < VH + m + 60;
+  for (const [k, x, y] of OLDMARKS) if (on(x, y, 60)) { const S = painted(k); if (S) scenery.push({ prop: S, x, y, flip: false }); }
+  const L = painted('m_lamp');
+  for (const r of roads()) if (on(r.x, r.y, 30)) { if (L) scenery.push({ prop: L, x: r.x, y: r.y, flip: r.flip }); WLIT.push(r.x - camx + (r.flip ? -5 : 5), r.y - camy - 30, 17); }
+  for (const key of PLACE_KEYS) {
+    const P = PLACES[key]; if (!on(P.x, P.y, P.R + 80)) continue;
+    for (const [k, dx, dy] of P.fixed) { const S = painted(k); if (S) scenery.push({ prop: S, x: P.x + dx, y: P.y + dy, flip: false }); }
+    if (placeOpen(P)) WLIT.push(P.x - camx, P.y - camy - 24, 46);
+  }
+}
+function worldHoles(hole) { for (let i = 0; i < WLIT.length; i += 3) hole(WLIT[i], WLIT[i + 1], WLIT[i + 2]); }
+// the enemy that belongs to the place the lamp is standing in
+function placeEnemy(g) { const P = placeAt(g.p.x, g.p.y); return P && PS[ETYPE[P.enemy].sp] && Math.random() < .5 ? P.enemy : null; }
+
+// tonight's sprites are built a few per frame from the start of the night (see warmScene), not the moment a place scrolls into view
+function warmV14() {
+  const add = k => { if (k && WARM.indexOf(k) < 0) WARM.push(k); };
+  add('m_lamp'); for (const m of OLDMARKS) add(m[0]);
+  const c = chap(), ks = PLACE_KEYS.filter(k => placeOpen(PLACES[k])).sort((a, b) => Math.abs(PLACES[a].ch - c) - Math.abs(PLACES[b].ch - c));
+  for (const k of ks) { const P = PLACES[k]; add(P.enemy); for (const f of P.fixed) add(f[0]); }
+  if (typeof CHAPS !== 'undefined' && CHAPS[c] && CHAPS[c].boss) add(CHAPS[c].boss.sp);
+}
+const V14_FLASH = ['ni', 'ya', 'xi', 'shao', 'xiniang', 'ban', 'lang'];
+/* ---------- v14: chapters two to six. Data first, then the flow that drives a chapter, then the acted scenes ---------- */
+// A chapter (2 to 5) runs: order A at the shop (acted) → that night somebody waits at the chapter's place → next day order B
+// (told as a comic) → the chapter's boss waits at the place from 三更 → an object that carries the story on. 十五 is the walk home.
+const chap = () => { const f = SAVE.flags; return !f.bride ? 1 : !f.c2 ? 2 : !f.c3 ? 3 : !f.c4 ? 4 : !f.c5 ? 5 : 6; };
+const CH_START = { 1: 1, 2: 4, 3: 7, 4: 10, 5: 13, 6: 15 }, CH_CAP = { 1: 3, 2: 6, 3: 9, 4: 12, 5: 14, 6: 15 };
+const nextDay = d => { const c = chap(); return Math.max(CH_START[c], Math.min(d + 1, Math.max(CH_CAP[c], d))); };   // the calendar waits for the story
+Object.assign(ETYPE, {
+  ni:   { sp: 'ni',     hp: 26, speed: 26, dmg: 7,  r: 6, xp: 2, kres: .35, col: '#7fb7b0', float: 1, loot: ['hui', .3] },
+  ya:   { sp: 'ya',     hp: 9,  speed: 58, dmg: 5,  r: 4, xp: 1, kres: 0,   col: '#e8b9c0', float: 1, weave: 1, loot: ['zhi', .28] },
+  xi:   { sp: 'xi',     hp: 20, speed: 44, dmg: 7,  r: 5, xp: 2, kres: .1,  col: '#d9a0a0', float: 1, weave: 1, loot: ['zhi', .3] },
+  jiao: { sp: 'bearer', hp: 60, speed: 36, dmg: 11, r: 7, xp: 4, kres: .6,  col: '#d8d2c0', loot: ['zhu', .5] }
+});
+Object.assign(GOODS, {
+  hd: { name: '河灯', need: { zhu: 1, zhi: 1, hui: 1 }, price: 20, ch: 2 },
+  jy: { name: '纸嫁衣', need: { zhi: 3, zhu: 1 }, price: 34, ch: 3 },
+  zr: { name: '纸人', need: { zhu: 2, zhi: 2 }, price: 30, ch: 4 },
+  g1: { name: '写了她名字的河灯', gift: 'c2', need: { hong: 1, zhu: 1, zhi: 1, hui: 1 }, price: 0 },
+  g2: { name: '补全的嫁衣', gift: 'c3', need: { hong: 2, zhi: 3 }, price: 0 },
+  g3: { name: '回门轿', gift: 'c4', need: { hong: 3, zhu: 4, zhi: 4 }, price: 0 }
+});
+MATS.hong = { name: '红纸' };
+const GIFTS = ['g1', 'g2', 'g3'];
+const goodKeys = () => Object.keys(GOODS).filter(k => { const g = GOODS[k]; return g.gift ? !!SAVE.flags[g.gift] : !g.ch || chap() >= g.ch; });
+const matKeys = () => Object.keys(MATS).filter(k => k !== 'hong' || chap() >= 2);
+const barGoods = () => Object.keys(GOODS).filter(k => !GOODS[k].gift && (!GOODS[k].ch || SAVE.goods[k] > 0 || wanted(k) > 0));
+// a plain 厉鬼 at 四更 only on nights without a chapter boss or the walk home
+const plainBoss = g => !g.escort && !g.chBoss && !(g.goal && g.goal.kind === 'boss');
+for (const [k, f] of [['g_hd', 'g_dl'], ['g_jy', 'g_dl'], ['g_zr', 'g_ma'], ['g_g1', 'g_dl'], ['g_g2', 'g_dl'], ['g_g3', 'sedan'], ['hong', 'zhi'], ['bearer', 'jiang']]) if (!SPR[k]) SPR[k] = SPR[f];
+const ICONART = { g_yb: 'yb', g_xz: 'xz', g_dl: 'dl', g_ma: 'ma', g_hd: 'hd', g_jy: 'jy', g_zr: 'zr', g_g1: 'hd', g_g2: 'jy', g_g3: 'jiao', hong: 'hong', zhu: 'zhu', zhi: 'zhi', hui: 'hui' };
+const iconArt = k => { const u = 'art/i_' + ICONART[k] + '.webp'; PKURL[u] = 1; return u; };
+for (const [id, more] of [['oil', [150, 210]], ['sword', [190, 260]], ['bag', [130]]]) PERMS.find(p => p.id === id).costs.push(...more);
+function fixSave(v) {
+  for (const k of ['hd', 'jy', 'zr', 'g1', 'g2', 'g3']) v.goods[k] = v.goods[k] || 0;
+  v.mats.hong = v.mats.hong || 0; v.heart = v.heart || {}; v.said = v.said || {}; v.bossFail = v.bossFail || {};
+  return v;
+}
+fixSave(SAVE);
+{ const f0 = freshSave; freshSave = function () { return fixSave(f0()); }; }
+let ENDSEEN = {};
+try { ENDSEEN = JSON.parse(localStorage.getItem('luodeng-endings') || '{}') || {}; } catch (e) {}
+
+/* the seven families on the ledger. 庙祝 and 老周 speak as the story goes; the other five come back, after they have told their
+   part, with an order they will not pay for: something for 红药, in their own name. Five of seven open the town's doors on 十五. */
+const HEARTS = {
+  mi: { who: '米铺掌柜', sp: 'mi', after: 'c2', want: { yb: 3 }, lines: ['……这一单，我不给钱。', '三份元宝。烧给她，落我爹的名字。'], done: ['我自己写：“米铺欠红药姑娘，聘礼一份。”', '十五那晚，我开门。'] },
+  wang: { who: '王婆', sp: 'wang', after: 'c3b', want: { xz: 2 }, lines: ['这单婆婆不给钱，孩子。', '两把香烛。我自己去绣楼底下点。'], done: ['我给人端了一辈子盖头。', '十五那晚，我替她把盖头掀了。'] },
+  xiu: { who: '绣娘', sp: 'xiu', after: 'c3', want: { dl: 1 }, lines: ['阿烬，这盏灯我不给钱。', '我要挂在绣楼的窗下。她绣花的时候，亮一点。'], done: ['我娘把那扇窗锁了三十年。', '十五那晚，我把绣楼的窗全推开。'] },
+  shu: { who: '私塾先生', sp: 'shu', after: 'c4', want: { xz: 2 }, lines: ['这两把香烛，算我赊的，不还。', '我要去戏台前念一张纸：“冥婚书，作废。”'], done: ['这五个字，我替先父写。', '十五那晚，我站到牌坊底下念。'] },
+  tu: { who: '张屠户', sp: 'tu', after: 'c4b', want: { zr: 1 }, lines: ['这个纸人我不给钱。', '让它替我爹，先去给她磕个头。'], done: ['我爹抬她出去。', '十五那晚，我抬她回来。算我一个。'] }
+};
+const HEART_ALL = ['zhou', 'zhu', 'mi', 'wang', 'xiu', 'shu', 'tu'], HEART_NAME = { zhou: '老周', zhu: '庙祝', mi: '米铺掌柜', wang: '王婆', xiu: '绣娘', shu: '私塾先生', tu: '张屠户' };
+const heartN = () => HEART_ALL.filter(k => SAVE.heart[k]).length;
+const giftN = () => GIFTS.filter(k => SAVE.goods[k] > 0).length;
+const NAMES = { shao: '老艄公', ya: '丫鬟', xiniang: '纸喜娘', xi: '小戏子', ban: '无脸班主', lang: '纸新郎', yao: '红药' };
+
+const CHAPS = {
+  2: { id: 'c2', name: '河灯', place: 'river', npc: { key: 'kid', dx: 4, dy: 14 }, npcNote: '渡口在东南，跟着灯杆走。小满在栈桥上。', npcErr: '去渡口找小满',
+    bossNote: '三更，渡口。问老艄公要那本账。', bossErr: '三更后 · 渡口会老艄公',
+    boss: { sp: 'shao', minion: 'ni', down: '篙沉船散', T: { hp: 820, speed: 27, dmg: 17, r: 12 } },
+    A: { who: '李嫂', sp: 'li', lines: ['阿烬，初五是小满的忌日。', '给他扎一盏河灯吧。要莲花的。'], want: { hd: 1 }, pay: 32 },
+    B: { who: '米铺掌柜', sp: 'mi', lines: ['三盏河灯。往年是七盏，今年手头紧。', '……别问为什么。我爹定的规矩。'], want: { hd: 3 }, pay: 72 } },
+  3: { id: 'c3', name: '嫁衣', place: 'loft', npc: { sp: 'ya', dx: -14, dy: 16 }, npcNote: '绣楼在西北，过了老槐树一直走。', npcErr: '去旧绣楼开那把锁',
+    bossNote: '三更，绣楼。取那半件嫁衣。', bossErr: '三更后 · 绣楼会纸喜娘',
+    boss: { sp: 'xiniang', minion: 'ya', down: '红妆成灰', T: { hp: 1050, speed: 31, dmg: 18, r: 12 } },
+    A: { who: '绣娘', sp: 'xiu', lines: ['阿烬，敲窗的不是风。', '她隔着窗纸说了一夜，只有四个字：“还差半件。”', '给我扎一件纸嫁衣。我烧给她，求她别来了。'], want: { jy: 1 }, pay: 50 },
+    B: { who: '王婆', sp: 'wang', lines: ['一件纸嫁衣，两把香烛。', '别问烧给谁。婆婆欠她的。'], want: { jy: 1, xz: 2 }, pay: 64 } },
+  4: { id: 'c4', name: '鬼戏', place: 'stage', npc: { sp: 'xi', dx: 0, dy: 26 }, npcNote: '戏台在西南。找那个还在唱的。', npcErr: '去老戏台听一句戏',
+    bossNote: '三更，戏台。婚书在戏箱里。', bossErr: '三更后 · 戏台会无脸班主',
+    boss: { sp: 'ban', minion: 'xi', down: '曲终人散', T: { hp: 1300, speed: 30, dmg: 20, r: 13 } },
+    A: { who: '私塾先生', sp: 'shu', lines: ['十二是先父的忌日。', '劳烦扎两个纸人。他生前……最怕冷清。'], want: { zr: 2 }, pay: 66 },
+    B: { who: '张屠户', sp: 'tu', lines: ['一个纸人，两把香烛。', '给我爹。他抬了一辈子轿，就那一趟不肯提。'], want: { zr: 1, xz: 2 }, pay: 70 } },
+  5: { id: 'c5', name: '喜堂', place: 'hall', npc: { key: 'master', dx: 0, dy: 4 }, npcNote: '正南，过了乱葬岗的界碑还要走。师父在那儿。', npcErr: '去乱葬岗深处找师父',
+    bossNote: '三更，喜堂。门一开就拦住它。', bossErr: '三更后 · 喜堂拦住纸新郎',
+    boss: { sp: 'lang', minion: 'jiao', down: '纸灰落地', T: { hp: 1600, speed: 34, dmg: 22, r: 13 } },
+    A: { who: '庙祝', sp: 'zhu', lines: ['路是我封的。', '要我揭符，先把法事备齐：纸人一个，灯笼两盏，香烛两把。'], want: { zr: 1, dl: 2, xz: 2 }, pay: 40 },
+    B: { who: '货郎', sp: 'huo', lines: ['阿烬，听说你明晚要去乱葬岗？', '我不在那本账上，可我有脚。给我一盏灯笼，算我一个。'], want: { dl: 1 }, pay: 12 } }
+};
+// what 老周 says in the morning, once for each turn of the story. [who, line]; who 'z!'/'a!' is an emote, '~' a pause
+const ZL = {
+  '20': [['a', '我今晚就去乱葬岗。'], ['z', '去不得。那条路，三十年前就拿符封了。'], ['z!', 'sweat'], ['z', '谁封的、为什么封，镇上没人肯说。'], ['z', '……先把日子过下去。初五是小满的忌日，李嫂该来了。']],
+  '2A': [['z', '渡口在东南。出了牌坊，跟着亮着的灯杆走。'], ['z', '小满那孩子，夜里最爱在栈桥上坐着。']],
+  '2N': [['z', '昨夜见着那孩子了？'], ['a', '见着了。他说师父蹚水过了河。还说起一本账。'], ['z!', 'sweat'], ['z', '……账的事，你问米铺的。他爹管了一辈子账。']],
+  '2B': [['z', '三更，老艄公收篙的时候去。'], ['z', '他那条船三十年没靠过岸。小心他篙下的水鬼。']],
+  '30': [['a', '周叔。账上第一个名字，是你。'], ['z!', '…'], ['z', '……是我。'], ['z', '现在别问。我还说不出口。'], ['z', '去问绣娘吧。她家那栋绣楼，自打那年就锁了。']],
+  '3A': [['z', '绣楼在西北，过了老槐树一直走。'], ['z', '钥匙你拿好。那楼，我不进去。']],
+  '3N': [['a', '周叔，门是一个丫鬟锁的。她到现在还跪在门口。'], ['z', '……那是陈家的小莲。那年她才十五。'], ['z', '她娘病着。喜娘许了她两斤米。'], ['z', '王婆今天该来了。她欠的那句话，比谁都重。']],
+  '3B': [['z', '三更去。纸喜娘只在吉时前后才现形。'], ['z', '它认梳子不认人。别让它近身。']],
+  '40': [['z', '那晚，她就是穿着这半件上的轿。'], ['z', '上轿前，老戏台唱了一夜的戏。不是唱给人听的。'], ['z', '婚书是私塾的老先生写的。你去问他儿子。']],
+  '4A': [['z', '戏台在西南。台下坐的都是纸人。'], ['z', '别数。数了，会少一个。']],
+  '4N': [['a', '台上有个孩子，唱了三十年，没人听。'], ['z', '……那晚我听见了。隔着半个镇都听得见。'], ['z!', 'sweat'], ['z', '我把锣敲得更响。']],
+  '4B': [['z', '三更，戏箱一开，班主就来。'], ['z', '他没有脸，可他什么都看得见。打散了，婚书自己会掉出来。']],
+  '50': [['z', '“三日回门”……新娘子嫁出去第三天，要回一趟娘家。'], ['z', '她是外乡人，没有娘家。镇上，就是她的娘家。'], ['a', '所以轿子回来了。她等了三十年的第三天。'], ['z!', '…'],
+    ['z', '阿烬。那一夜，我是更夫。'], ['z', '轿子从牌坊底下过。她在里头哭，喊救命。'], ['z', '我把锣敲得山响。敲得响，家家就听不见了。'], ['z!', 'tear'], ['z', '我敲了一夜。这面锣，我敲了三十年。'], ['a!', '…'], ['z', '去找庙祝。封路的符，是他画的。']],
+  '5A': [['z', '符揭了，路就通了。正南，过了乱葬岗的界碑还要走。'], ['z', '见着陆师傅……替我说一声，锣我还敲着。']],
+  '5N': [['a', '师父还活着。他坐在喜堂门口，一步都不能动。'], ['z!', 'tear'], ['z', '三十年前他走了。这回，他不走了。'], ['z', '明夜三更，他的灯油就尽了。今天把能备的都备上。']],
+  '5B': [['z', '三更。门一开，纸新郎就出来。'], ['z', '那东西是你们铺子扎的，也只有你们铺子的剑斩得了。'], ['z', '阿烬，活着回来。带他们一起。']]
+};
+function chapKey() {
+  const c = chap(), C = CHAPS[c], f = SAVE.flags; let k = '';
+  if (c === 6) k = '60'; else if (C) k = c + (!f[C.id + 'a'] ? '0' : !f[C.id + 'n'] ? 'A' : !f[C.id + 'b'] ? 'N' : 'B');
+  return k && !SAVE.said[k] ? k : '';
+}
+async function play(script, cast) {
+  for (const [w, t, x] of script) {
+    if (w === '~') { await csWait(t); continue; }
+    const A = cast[w[0]]; if (!A) continue;
+    if (w[1] === '!') { await emote(A, t, x || .9); continue; }
+    if (w[1] === '^') { hop(A, t || 70); await csWait(.3); continue; }
+    await say(A, t, A.nm ? { name: A.nm } : undefined);
+  }
+}
+const got = (a, text) => say(a, '<span class="fx">' + text + '</span>');
+async function chapZhou(z) {
+  const k = chapKey(); if (!k) return;
+  SAVE.said[k] = 1; persist();
+  if (k === '60') {
+    const h = heartN(), gf = giftN();
+    await say(z, '全镇都知道了。门还关着，可门缝里都有眼睛。');
+    await say(z, '账上七户，肯站出来的有 ' + h + ' 户。' + (h >= 5 ? '够了。今夜牌坊下会有灯。' : '……不够。门，怕是不会开。'));
+    await say(z, '回门要带礼。红箱子里备了 ' + gf + ' 样。' + (gf >= 3 ? '齐了。她迈得出那道槛。' : '还差 ' + (3 - gf) + ' 样。空着手，她迈不出那道槛。'));
+    if (h < 5 || gf < 3) await say(z, '今天白天还来得及。该扎的扎，该上门的，我去催。');
+    await say(AJ, '天黑就走。');
+    return;
+  }
+  if (k === '50') { SAVE.heart.zhou = 1; persist(); music('lamentSoft'); }
+  if (k === '30') AJ.face = 1;
+  await play(ZL[k], { z, a: AJ });
+  if (k === '50') music('');
+}
+// story customers of the running chapter, then at most one family with an unpaid order of the heart
+function chapCustomers(list) {
+  const c = chap(), C = CHAPS[c], f = SAVE.flags;
+  if (C) {
+    if (!f[C.id + 'a']) list.push(Object.assign({ flag: C.id + 'a', scene: C.id + 'a', story: true }, C.A));
+    else if (f[C.id + 'n'] && !f[C.id + 'b']) list.push(Object.assign({ flag: C.id + 'b', scene: C.id + 'b', story: true }, C.B));
+  }
+  const open = Object.keys(HEARTS).filter(k => f[HEARTS[k].after] && !SAVE.heart[k] && !list.some(x => x.sp === HEARTS[k].sp));
+  for (const k of open.slice(0, c === 6 ? 3 - list.length : 1)) { const H = HEARTS[k]; list.push({ who: H.who, sp: H.sp, lines: H.lines, want: H.want, pay: 0, heart: k, scene: 'heart', story: true }); }
+}
+function bookHtml() {
+  const f = SAVE.flags;
+  return '<div class="tipline">账上七户。说了实话、又肯为她做一件事的，名字就划掉。十五那晚，划掉五户，镇上的门才开。</div>' +
+    '<div class="book">' + HEART_ALL.map(k => '<span class="' + (SAVE.heart[k] ? 'off' : '') + '">' + HEART_NAME[k] + '</span>').join('') + '<b>' + heartN() + ' / 7</b></div>' +
+    '<div class="tipline">红箱子：回门要带的三样礼，用红纸在案台上扎。三样齐了，她才迈得出喜堂的门槛。</div>' +
+    '<div class="book">' + GIFTS.map(k => '<span class="' + (SAVE.goods[k] > 0 ? 'has' : f[GOODS[k].gift] ? '' : 'dim') + '">' + (f[GOODS[k].gift] || SAVE.goods[k] > 0 ? GOODS[k].name : '？？？') + '</span>').join('') + '<b>' + giftN() + ' / 3</b></div>';
+}
+
+/* ---------- the night ---------- */
+function spawnBoss(g, n, x, y) {
+  const B = CHAPS[n].boss, k = Math.max(.4, 1 - .15 * (SAVE.bossFail[n] || 0));   // every lost fight leaves it weaker: nobody stays stuck
+  addEnemy(g, 'boss', x, y); const e = g.enemies[g.enemies.length - 1];
+  e.T = Object.assign({}, ETYPE.boss, B.T); e.hp = e.maxhp = B.T.hp * k; e.r = e.T.r; e.spr = B.sp; e.chap = n; e.minion = B.minion;
+  g.bossT = 0; g.bossDone = 1; g.chBoss = n; return e;
+}
+function chapBossDown(g, e) {
+  const n = e.chap, x = e.x, y = e.y; g.chBoss = 0;
+  SAVE.flags['c' + n] = true; SAVE.mats.hong += 2; persist(); ROADS = null;
+  g.story = () => CHS['c' + n + 'end'](g, x, y);
+}
+function nightSetup(g) {
+  const c = chap(), C = CHAPS[c], f = SAVE.flags; g.ch = c; g.goal = null;
+  // 老周 keeps the gate every night: a lit, living landmark, and the one who teaches the way home
+  g.zhou = actor('zhou', GATE.x + 22, GATE.y + 9, { glow: 30, face: -1 }); g.zhouT = 0;
+  if (c === 6) { const H = PLACES.hall; g.p.x = H.x; g.p.y = H.y + 40; g.escort = { st: 'intro', leg: 0 }; g.story = () => CHS.c6start(g); return; }
+  if (!C) return;
+  const P = PLACES[C.place];
+  if (f[C.id + 'a'] && !f[C.id + 'n']) {
+    const o = { glow: 26, face: -1 }; if (C.npc.sp) o.sp = C.npc.sp;
+    const a = actor(C.npc.key || null, P.x + C.npc.dx, P.y + C.npc.dy, o); if (C.npc.sp) a.nm = NAMES[C.npc.sp];
+    g.goal = { kind: 'npc', a, x: a.x, y: a.y, name: P.short, note: C.npcNote, err: C.npcErr };
+  } else if (f[C.id + 'b'] && !f[C.id]) g.goal = { kind: 'boss', x: P.x, y: P.y + 44, name: P.short, note: C.bossNote, err: C.bossErr };
+}
+function chapNight(g, dt) {
+  const p = g.p, z = g.zhou;
+  if (z && !g.escort) {
+    g.zhouT += dt; z.face = p.x >= z.x ? 1 : -1;
+    if (!SAVE.said.gate && g.day === 1) {
+      if (g.zhouT > 1.2 && !g.z1) { g.z1 = 1; note(z, '背篓满了，或是灯油见底，就回这牌坊下站一站。', 4.6); }
+      if (g.zhouT > 6.4 && !g.z2) { g.z2 = 1; note(z, '我在这儿打更守门。认准这盏灯，丢不了。', 4.2); SAVE.said.gate = 1; persist(); }
+    }
+    if (g.zStage !== g.stage) { if (g.zStage !== undefined) { sfx('gong'); hop(z, 60); if (Math.hypot(p.x - z.x, p.y - z.y) < 190) note(z, GENG[g.stage] + '喽！', 2); } g.zStage = g.stage; }
+    const carried = g.bag.zhu + g.bag.zhi + g.bag.hui;
+    if (carried >= g.cap && !g.zFull && Math.hypot(p.x - z.x, p.y - z.y) < 120) { g.zFull = 1; note(z, '篓子满了？来，站到牌坊底下，我送你进镇。', 3.4); }
+  }
+  if (g.escort) { escortTick(g, dt); return; }
+  const G0 = g.goal; if (!G0 || G0.done) return;
+  if (!g.chSaid && g.t > 2.6 && SAVE.guide >= 99) { g.chSaid = 1; note(p, G0.note, 3.6); errand(G0.err); g.errand = G0.err; }
+  const d = Math.hypot(p.x - G0.x, p.y - G0.y);
+  if (G0.kind === 'npc') { if (d < 26 && g.state === 'play') { G0.done = 1; CHS['c' + g.ch + 'n'](g, G0.a); } return; }
+  if (d < 120 && g.state === 'play') {
+    if (g.t < STAGE_LEN * 2) { if (!G0.early) { G0.early = 1; note(p, '还没到时候。三更再来。', 3); } return; }
+    G0.done = 1; CHS['c' + g.ch + 'boss'](g, G0.x, G0.y);
+  }
+}
+{ const e0 = endNight; endNight = function (kind) { const g = G; if (kind === 'dead' && g.chBoss && !SAVE.flags['c' + g.chBoss]) SAVE.bossFail[g.chBoss] = (SAVE.bossFail[g.chBoss] || 0) + 1; e0(kind); }; }
+
+/* ---------- 十五: the walk home ---------- */
+const ESC_PTS = [['stage', 0, 70], ['loft', 0, 60], ['gate', 0, 30], ['river', 0, 34]];
+function escortGoal(g) {
+  const [k, dx, dy] = ESC_PTS[g.escort.leg], P = k === 'gate' ? { x: GATE.x, y: GATE.y, short: '牌坊' } : PLACES[k];
+  g.goal = { kind: 'esc', x: P.x + dx, y: P.y + dy, name: P.short }; errand('送她回门 · 下一处：' + P.short); g.errand = ERRAND;
+}
+function follow(a, t, dt, gap, spd) {
+  const d = Math.hypot(t.x - a.x, t.y - a.y);
+  if (d > gap) { const v = Math.min(spd, 24 + d) * dt; a.x += (t.x - a.x) / d * v; a.y += (t.y - a.y) / d * v; a.face = t.x >= a.x ? 1 : -1; a.moving = true; a.walk = (a.walk || 0) + dt * 6; } else a.moving = false;
+  return d;
+}
+function escortTick(g, dt) {
+  const E = g.escort, p = g.p; g.gateT = 0;
+  if (E.st !== 'walk') return;
+  const d = Math.hypot(p.x - E.yao.x, p.y - E.yao.y); E.call -= dt;
+  if (d > 150) { E.yao.moving = E.ms.moving = false; if (E.call <= 0) { E.call = 7; note(E.ms, '阿烬，慢些。她走不快。', 2.8); } }
+  else { follow(E.yao, p, dt, 22, 70); follow(E.ms, E.yao, dt, 16, 72); }
+  const T = g.goal;
+  if (g.state === 'play' && Math.hypot(E.yao.x - T.x, E.yao.y - T.y) < 70 && d < 90) { E.st = 'beat'; CHS['c6_' + ESC_PTS[E.leg][0]](g); }
+}
+async function finishGame(key) {
+  ENDSEEN[key] = 1; try { localStorage.setItem('luodeng-endings', JSON.stringify(ENDSEEN)); } catch (e) {}
+  const keep = { perm: SAVE.perm, charm: SAVE.charm };
+  SAVE = freshSave(); Object.assign(SAVE, keep); SAVE.ng = 1; persist();   // a new month keeps what he bought and learned
+  clearActors(); CS.cam = null; G = newGame(); $('hud').style.display = 'none'; errand(''); show('startScreen'); refreshStart();
+}
+{ const r0 = refreshStart; refreshStart = function () { r0(); const el = $('endsLine'); if (el) { const ks = Object.keys(ENDING).filter(k => ENDSEEN[k]); el.textContent = ks.length ? '牌坊下的灯 ' + ks.length + ' / 4：' + ks.map(k => '《' + ENDING[k][0] + '》').join('') : ''; } }; }
+
+/* ---------- comics of chapters two to five (three panels each, painted by Gemini) ---------- */
+Object.assign(COMIC, {
+  c2: [{ cls: 'l3', panels: [
+    { im: 'c_p2a', pos: '50% 60%', pan: 2, say: [['红药', '听说镇上有户人家办喜事，请我来绣嫁衣。', 46, 2], ['镇上的人', '姑娘一路辛苦。都备好了。', 38, 74, 'r']] },
+    { im: 'c_p2b', pos: '50% 50%', say: [['老掌柜', '一家一份。谁也别想干净。', 6, 7], ['老掌柜', '长明铺子，纸新郎一具，抵银三两。', 20, 66, 'r']] },
+    { im: 'c_p2c', pos: '50% 50%', say: [['艄公', '镇上交代了：只渡进来，不渡出去。', 6, 7], ['红药', '船家？我绣完了，还要坐你的船回去……', 22, 68, 'r']] }] }],
+  c3: [{ cls: 'l3', panels: [
+    { im: 'c_p3a', pos: '50% 50%', pan: 2, say: [['红药', '新娘子是哪家的姑娘？我好照她的身量收腰。', 5, 6], ['窗外的人', '……照你自己的收。', 56, 62, 'u']] },
+    { im: 'c_p3b', pos: '50% 40%', say: [['喜娘', '姑娘手巧。自己绣的，自己穿，最合身。', 30, 2, 'r'], ['红药', '还差半件……我还没绣完……', 6, 76]] },
+    { im: 'c_p3c', pos: '50% 50%', say: [['丫鬟', '姑娘，对不住。她们说，锁了门，瘟就过去了。', 6, 7], ['red:红药', '开门……我不要工钱了，绣完我就走……', 4, 66]] }] }],
+  c4: [{ cls: 'l3', panels: [
+    { im: 'c_p4a', pos: '50% 50%', pan: 2, say: [['班主', '今晚这出，是唱给那边听的。', 34, 7], ['班主', '台下坐的，都别回头。', 58, 72, 'r']] },
+    { im: 'c_p4b', pos: '50% 50%', say: [['老塾师', '按了手印，就是明媒正娶。阴阳两边都认。', 6, 7], ['red:红药', '我不认……我连他是谁都不知道……', 34, 68, 'r']] },
+    { im: 'c_p4c', pos: '50% 50%', say: [['抬轿的', '别听。别看。抬稳。', 8, 8], ['young', '规矩是：送到就走，不许回头。', 28, 68, 'r']] }] }],
+  c5: [{ cls: 'l3', panels: [
+    { im: 'c_p5a', pos: '50% 40%', pan: 2, say: [['师祖', '纸人不点睛。点了睛，它就认亲。', 6, 6, '', 3, 42], ['young', '师父，那为什么还点？', 58, 8, 'r', 50, 60], ['师祖', '镇上给了钱。', 8, 80]] },
+    { im: 'c_p5b', pos: '50% 40%', say: [['red:红药', '它的手是凉的……它抓着我，不放……', 30, 68, 'ru']] },
+    { im: 'c_p5c', pos: '50% 50%', say: [['master', '三十年了，它想出门。它要带着新娘子回镇上，认亲。', 6, 2], ['master', '我这盏灯，只够把门照住。', 5, 80]] }] }]
+});
+
+/* ---------- acted scenes ---------- */
+const CHS = {};
+async function comicBeat(key, title, mus) { await fade(1, .8); music(mus || 'lament'); await caption(title, 1.8); await comic(COMIC[key]); await fade(0, .8); }
+// night scenes share one frame: stop the fight, clear the ground, run the lines, hand the night back
+async function nightScene(g, x, y, R, fn) {
+  g.state = 'cut'; clearInput();
+  await runScene(async () => { banish(g, x, y, R); banish(g, g.p.x, g.p.y, 90); g.shots = []; await fn(); await pan(g.p.x, g.p.y, .4); CS.cam = null; });
+  if (G === g) resumeNight(g);
+}
+CHS.heart = async (a, c) => {
+  const H = HEARTS[c.heart]; SAVE.heart[c.heart] = 1; persist(); music('lamentSoft');
+  await emote(AJ, '…', .8); for (const ln of H.done) await say(a, ln);
+  await got(AJ, '账上划掉一户：' + HEART_NAME[c.heart] + '（' + heartN() + ' / 7）');
+};
+/* chapter 2 · 河灯 */
+CHS.c2a = async a => {
+  music('lamentSoft');
+  await play([['l', '他有马了，夜里就不哭了。'], ['l!', '…'], ['l', '可他说，渡口有个提灯的爷爷，天天坐在那儿等船。'], ['a!', '!'], ['a', '提灯的……腰上是不是挂着铜铃？'],
+    ['l', '铃没了，他说。爷爷把铃给了别人。'], ['l', '今夜我把灯放下水。你去渡口，替我看它漂远没有。']], { l: a, a: AJ });
+};
+CHS.c2n = (g, k) => nightScene(g, k.x, k.y, 140, async () => {
+  const p = g.p; p.face = k.x >= p.x ? 1 : -1; k.face = -p.face; pan((p.x + k.x) / 2, (p.y + k.y) / 2 - 8, .6); music('lamentSoft');
+  await play([['k^', 80], ['k', '阿烬哥！娘的灯漂过来了！'], ['a', '小满。那个提灯的爷爷，你见过？'], ['k', '见过。他天天坐这儿等船。'],
+    ['k', '船公公不渡他。说账上有名字的，只渡进来，不渡出去。'], ['k', '爷爷就把铃解下来，托船公公捎给一个穿红衣裳的姐姐。'],
+    ['k', '他说：“见铃如见人。叫她别去镇上，我去陪她。”'], ['k', '然后他自己蹚水过去了。水到这儿。'], ['k!', '…'], ['a', '……账。什么账？'],
+    ['k', '不知道。船公公三更才出来，你问他。'], ['k', '米铺的胖伯伯年年来这儿放七盏灯。他也知道。'], ['k', '这个给你。河里漂来的，红的，泡不烂。']], { k, a: p });
+  SAVE.flags.c2n = true; SAVE.mats.hong += 1; persist(); await got(p, '得到 红纸 ×1');
+  await tween(k, 'alpha', 0, 1); dropActor(k);
+});
+CHS.c2b = async a => {
+  await play([['a', '掌柜的。你爹那本账，记的是什么？'], ['m^', 90], ['m!', '!'], ['m', '谁、谁跟你提的账！'], ['a', '渡口的孩子。'], ['m!', 'sweat'],
+    ['m', '……我爹临死前说，那本账他不敢烧，也不敢留，沉在渡口了。'], ['m', '我只见过一回。那年我七岁，趴在柜台底下。']], { m: a, a: AJ });
+  await comicBeat('c2', '三十年前 · 渡口');
+  await play([['m', '七盏灯，一家一盏。我爹说，放够三十年，就两清了。'], ['a', '今年是第三十年。'], ['m!', '…'], ['m', '……所以她回来了，是不是。']], { m: a, a: AJ });
+};
+CHS.c2boss = async (g, x, y) => {
+  const p = g.p; let b; g.state = 'cut'; clearInput();
+  await runScene(async () => {
+    banish(g, p.x, p.y, 160); music('hush'); pan((p.x + x) / 2, (p.y + y) / 2 - 10, .8);
+    b = actor(null, x, y - 30, { sp: 'shao', alpha: 0, glow: 28, face: p.x >= x ? 1 : -1 }); b.nm = NAMES.shao;
+    await tween(b, 'alpha', 1, 1.1); await emote(p, '!', .7);
+    await play([['b', '过河？'], ['b', '账上有名的，只渡进来。没名的，不渡。'], ['a', '我不坐你的船。我只要那本账。'], ['b', '账压在我船底下。三十年，我守的就是它。'], ['b', '想看，就下来陪我。']], { b, a: p });
+    g.shake = 6; await pan(p.x, p.y, .4); CS.cam = null;
+  });
+  if (G !== g) return;
+  const bx = b.x, by = b.y; dropActor(b); spawnBoss(g, 2, bx, by); for (let i = 0; i < 3; i++) addEnemy(g, 'ni', bx + i * 16 - 16, by + 14);
+  errand(''); g.errand = ''; g.state = 'play'; last = 0;
+};
+CHS.c2end = (g, x, y) => nightScene(g, g.p.x, g.p.y, 500, async () => {
+  const p = g.p; p.face = x >= p.x ? 1 : -1; pan((p.x + x) / 2, (p.y + y) / 2 - 10, .7);
+  const b = actor(null, x, y, { sp: 'shao', alpha: .85, glow: 24, face: -p.face }); b.nm = NAMES.shao; music('lamentSoft'); await csWait(1);
+  await play([['b', '……那姑娘上船的时候，还给了我两文船钱。'], ['b', '她说：“船家，绣完了，我还坐你的船回去。”'], ['b', '我应了。我收了镇上的钱，又收了她的钱。'], ['b', '账给你。替我把那两文……还她。']], { b, a: p });
+  part(g, x, y - 14, '#7fb7b0', 40, 60, 1, 2); await tween(b, 'alpha', 0, 1.2); dropActor(b);
+  await walk(p, x - 10 * p.face, y + 2, 46); sfx('motif');
+  await play([['a', '周、庙、米、王、张、塾、绣。七户。'], ['a', '最后一行：“长明纸扎铺，纸新郎一具，抵银三两。”'], ['a!', '…'], ['a', '……师父。']], { a: p });
+  SAVE.two = 1; persist(); await got(p, '得到 聘礼账本、两文船钱、红纸 ×2');
+});
+/* chapter 3 · 嫁衣 */
+CHS.c3a = async a => {
+  music('lamentSoft');
+  await play([['a', '她要的不是纸的。'], ['x', '……我知道。'], ['x', '我娘是绣楼的掌柜。那年她从外乡请来一个绣娘，手最巧，叫红药。'], ['x', '说是给镇上的新娘子绣嫁衣。'],
+    ['x', '绣到一半，红药才晓得，新娘子就是她自己。'], ['x!', 'tear'], ['x', '我娘到死都攥着绣楼的钥匙。你拿去。'], ['x', '我不敢上去。我一闭眼，就看见那架绣绷还在动。']], { x: a, a: AJ });
+  await got(AJ, '得到 绣楼的钥匙');
+};
+CHS.c3n = (g, k) => nightScene(g, k.x, k.y, 140, async () => {
+  const p = g.p; p.face = k.x >= p.x ? 1 : -1; k.face = -p.face; pan((p.x + k.x) / 2, (p.y + k.y) / 2 - 12, .6); music('lamentSoft');
+  await play([['k', '别开那扇门……姑娘还在里头绣。'], ['a', '你是谁？'], ['k', '我是给她送饭的。锁，是我挂的。'], ['k', '喜娘说，挂上锁，瘟就过去了，我娘的病就好了。'],
+    ['k', '我娘还是死了。我也死了。'], ['k', '可那把锁，我到现在都摘不下来。']], { k, a: p });
+  await walk(p, k.x + 14 * (p.x >= k.x ? 1 : -1), k.y - 2, 40); sfx('door'); hop(p, 50); await csWait(.6);
+  await play([['a', '……开了。'], ['k!', 'tear'], ['k', '三十年了。'], ['k', '楼上没有人了，小师傅。只有半件嫁衣。'], ['k', '纸喜娘守着它，等着给姑娘上妆。三更，它就下楼。'], ['k', '这截红纸你拿着。是姑娘糊窗用的。']], { k, a: p });
+  SAVE.flags.c3n = true; SAVE.mats.hong += 1; persist(); await got(p, '得到 红纸 ×1');
+  await tween(k, 'alpha', 0, 1.2); dropActor(k);
+});
+CHS.c3b = async a => {
+  await play([['a', '王婆。当年的喜娘，是你吗？'], ['w!', '…'], ['w', '不是我。是我亲姐。'], ['w', '我是站在她后头，端盖头的。']], { w: a, a: AJ });
+  await comicBeat('c3', '三十年前 · 绣楼');
+  await play([['w', '我姐后来疯了。见了红的，就要给人梳头。'], ['w', '她死的时候，我给她扎了个纸的替身，穿红戴绿。'], ['w!', 'sweat'], ['w', '……那替身，下葬前就不见了。'], ['a', '在绣楼。']], { w: a, a: AJ });
+};
+CHS.c3boss = async (g, x, y) => {
+  const p = g.p; let b; g.state = 'cut'; clearInput();
+  await runScene(async () => {
+    banish(g, p.x, p.y, 160); music('hush'); pan((p.x + x) / 2, (p.y + y) / 2 - 10, .8);
+    b = actor(null, x, y - 40, { sp: 'xiniang', alpha: 0, glow: 26, face: p.x >= x ? 1 : -1 }); b.nm = NAMES.xiniang;
+    await tween(b, 'alpha', 1, .9); await walk(b, x, y - 14, 20);
+    await play([['b', '吉时到了。姑娘呢？姑娘该上妆了。'], ['b', '哟，来了个提灯的后生。是来接亲的？'], ['a', '我来取那半件嫁衣。'], ['b', '嫁衣没绣完，不能出门。'], ['b', '没绣完……就拿你的皮来续！']], { b, a: p });
+    g.shake = 6; await pan(p.x, p.y, .4); CS.cam = null;
+  });
+  if (G !== g) return;
+  const bx = b.x, by = b.y; dropActor(b); spawnBoss(g, 3, bx, by); for (let i = 0; i < 4; i++) addEnemy(g, 'ya', bx + i * 14 - 21, by + 12);
+  errand(''); g.errand = ''; g.state = 'play'; last = 0;
+};
+CHS.c3end = (g, x, y) => nightScene(g, g.p.x, g.p.y, 500, async () => {
+  const p = g.p; p.face = x >= p.x ? 1 : -1; pan((p.x + x) / 2, (p.y + y) / 2 - 10, .7);
+  const b = actor(null, x, y, { sp: 'xiniang', alpha: .85, glow: 22, face: -p.face }); b.nm = NAMES.xiniang; music('lament'); await csWait(1);
+  await play([['b', '我给她梳了头……她一直在抖……'], ['b', '我跟她说：别怕，女人都有这一遭。'], ['b', '……我骗她的。哪有这一遭。']], { b, a: p });
+  part(g, x, y - 14, '#c23b2e', 46, 70, 1, 2); await tween(b, 'alpha', 0, 1.2); dropActor(b);
+  await walk(p, x - 10 * p.face, y + 2, 46); sfx('motif');
+  await play([['a', '莲花只绣了半朵。针还别在上面。'], ['a', '我把它带回去。剩下的半件，是镇上欠她的。']], { a: p });
+  await got(p, '得到 半件嫁衣、红纸 ×2');
+});
+/* chapter 4 · 鬼戏 */
+CHS.c4a = async a => {
+  music('lamentSoft');
+  await play([['a', '先生。令尊写过一张婚书。'], ['s!', '…'], ['s', '……他后半辈子只写一张纸。写了烧，烧了写。'], ['s', '我以为是字帖。他走的那晚，我才看清抬头三个字：冥婚书。'],
+    ['s', '女方的名字写了。男方那一栏，三十年都是空的。'], ['s', '原件不在我家。当年在戏台上念完，班主就收进了戏箱。'], ['s!', 'sweat'], ['s', '我爹说，那一晚他的手没有抖。他怕的就是这个。']], { s: a, a: AJ });
+};
+CHS.c4n = (g, k) => nightScene(g, k.x, k.y, 150, async () => {
+  const p = g.p; p.face = k.x >= p.x ? 1 : -1; k.face = -p.face; pan((p.x + k.x) / 2, (p.y + k.y) / 2 - 12, .6);
+  await emote(k, '♪', 1);
+  await play([['k', '客官来听戏？坐，坐。台下三十年没坐过活人了。'], ['a', '你们唱的是哪一出？'], ['k', '喜戏。班主说，是唱给“那边”的亲家听的，唱完才发工钱。'],
+    ['k', '可是一直唱不完。新娘子没点头，这出就收不了场。'], ['a', '她一直没点头？'], ['k', '她在轿子里说了一夜“我不认”。锣鼓一响，就谁也听不见了。'],
+    ['k', '客官，你坐着听我唱一句，行吗？就一句。'], ['k', '有人听过，我就能走了。']], { k, a: p });
+  music('lamentSoft'); p.moving = false; await csWait(.6); await emote(k, '♪', 1.6); await csWait(1.4); await emote(p, '…', 1.2); await emote(k, '♪', 1.4);
+  await play([['k', '……谢客官。'], ['k', '戏箱在后台。班主不让碰。他没有脸，可他什么都看得见。'], ['k', '这张红纸是台上贴的喜字。我撕下来了，给你。']], { k, a: p });
+  SAVE.flags.c4n = true; SAVE.mats.hong += 1; persist(); await got(p, '得到 红纸 ×1');
+  await tween(k, 'alpha', 0, 1.4); dropActor(k);
+});
+CHS.c4b = async a => {
+  await play([['a', '张叔。那一趟，他抬的是红轿子。'], ['t!', '…'], ['t', '我小时候问过他，轿子里的人重不重。'], ['t', '他扇了我一巴掌。夜里又抱着我哭。'], ['t', '他说：“轻。轻得像没坐人。可她一直在敲轿板。”']], { t: a, a: AJ });
+  await comicBeat('c4', '三十年前 · 老戏台');
+  await play([['t', '你要去戏台？'], ['t', '拿着。我爹的轿杠头。他说哪天有人要把她抬回来，用得上。'], ['a', '用得上。']], { t: a, a: AJ });
+  await got(AJ, '得到 旧轿杠');
+};
+CHS.c4boss = async (g, x, y) => {
+  const p = g.p; let b; g.state = 'cut'; clearInput();
+  await runScene(async () => {
+    banish(g, p.x, p.y, 160); music('hush'); pan((p.x + x) / 2, (p.y + y) / 2 - 10, .8);
+    b = actor(null, x, y - 20, { sp: 'ban', alpha: 0, glow: 28, face: p.x >= x ? 1 : -1 }); b.nm = NAMES.ban; sfx('gong');
+    await tween(b, 'alpha', 1, 1);
+    await play([['b', '戏没唱完，谁也不许走。'], ['b', '新娘子不点头，就唱到她点头。唱一年不点，唱三十年。'], ['a', '她不会点头的。把婚书给我。'], ['b', '婚书是戏本。戏本离了台……'], ['b', '这台戏，可就得你来唱了！']], { b, a: p });
+    g.shake = 6; await pan(p.x, p.y, .4); CS.cam = null;
+  });
+  if (G !== g) return;
+  const bx = b.x, by = b.y; dropActor(b); spawnBoss(g, 4, bx, by); for (let i = 0; i < 4; i++) addEnemy(g, 'xi', bx + i * 18 - 27, by + 14);
+  errand(''); g.errand = ''; g.state = 'play'; last = 0;
+};
+CHS.c4end = (g, x, y) => nightScene(g, g.p.x, g.p.y, 500, async () => {
+  const p = g.p; p.face = x >= p.x ? 1 : -1; pan((p.x + x) / 2, (p.y + y) / 2 - 10, .7);
+  const b = actor(null, x, y, { sp: 'ban', alpha: .85, glow: 22, face: -p.face }); b.nm = NAMES.ban; music('lament'); await csWait(1);
+  await play([['b', '……收了钱的。镇上给了三倍的戏钱。'], ['b', '我跟班子说：闭着眼唱，别往台下看。'], ['b', '我自己看了。所以我没有脸了。']], { b, a: p });
+  part(g, x, y - 14, '#d9a0a0', 46, 70, 1, 2); await tween(b, 'alpha', 0, 1.2); dropActor(b);
+  await walk(p, x - 10 * p.face, y + 2, 46);
+  await play([['a', '“女方：红药。年十九。”'], ['a', '男方……是空的。只按了一个纸做的手印。'], ['a!', '?'], ['a', '背面有一行小字。是她自己写的。']], { a: p });
+  sfx('motif'); await say(p, '“三日回门。”');
+  await got(p, '得到 婚书、红纸 ×2');
+});
+/* chapter 5 · 喜堂 */
+CHS.c5a = async a => {
+  music('lamentSoft');
+  await play([['m', '符，我揭。'], ['m', '三十年前我画这道符，说是“镇邪”。'], ['m', '镇的不是邪。是怕她自己走回来。'], ['m', '你师父每年七月都来问我一句：“今年能揭了吗。”'], ['m', '我每年都说：再等等。'], ['m!', '…'], ['m', '今年他没来问。他自己去了。']], { m: a, a: AJ });
+  SAVE.heart.zhu = 1; persist(); await got(AJ, '乱葬岗深处的路通了。账上划掉一户：庙祝（' + heartN() + ' / 7）');
+};
+CHS.c5n = (g, m) => nightScene(g, m.x, m.y, 170, async () => {
+  const p = g.p; p.face = m.x >= p.x ? 1 : -1; m.face = 1; pan((p.x + m.x) / 2, (p.y + m.y) / 2 - 14, .7); music('lamentSoft');
+  await emote(p, '!', .7); hop(p, 80);
+  await play([['a', '师父！！'], ['m', '……别过来。站在灯圈外头。'], ['m', '你把铃带回来了。好。她没伤你。'], ['a', '跟我回去。镇上都在等……'], ['m', '回不去。我一起身，这扇门就开了。'], ['a', '门里是她？'], ['m', '门里是她。还有它。']], { m, a: p });
+  await comicBeat('c5', '三十年前 · 长明纸扎铺');
+  await play([['m', '明夜三更，我的灯油就尽了。'], ['m', '阿烬。我教过你：送到就走，不许回头。'], ['m!', '…'], ['m', '那是错的。我错了三十年。'], ['m', '明夜你来。门一开，你拦住它。我去牵她的手。'], ['m', '拿着。门缝里塞出来的。她的盖头，撕下来的一角。']], { m, a: p });
+  SAVE.flags.c5n = true; SAVE.mats.hong += 1; persist(); await got(p, '得到 红纸 ×1');
+});
+CHS.c5b = async a => {
+  await play([['h', '我爷爷讲过：那年全镇关门，只有一副货郎担子停在路边，没敢出声。'], ['h', '那是我太爷爷。'], ['h', '我们家不在账上，是因为穷，凑不出份子。不是因为干净。'], ['h!', '♪'], ['h', '明晚我举着灯站在牌坊底下。你们回来，一抬头就看得见。']], { h: a, a: AJ });
+};
+CHS.c5boss = async (g, x, y) => {
+  const p = g.p; let b, m; g.state = 'cut'; clearInput();
+  await runScene(async () => {
+    banish(g, p.x, p.y, 170); music('hush'); pan((p.x + x) / 2, (p.y + y) / 2 - 24, .8);
+    m = g.master = actor('master', x - 26, y - 36, { glow: 30, face: 1 });
+    await play([['m', '来了。阿烬，站稳。']], { m, a: p });
+    await tween(m, 'glow', 8, 1.2); g.shake = 5;
+    b = actor(null, x, y - 44, { sp: 'lang', alpha: 0, glow: 20, face: p.x >= x ? 1 : -1 }); b.nm = NAMES.lang;
+    await tween(b, 'alpha', 1, 1.2); await walk(b, x, y - 22, 14);
+    await play([['b', '吉……时……到……了。'], ['b', '新……娘……子……回……门。我……陪……她。'], ['b', '回……镇……上。认……亲。'], ['a', '这门亲，没有人认！']], { b, a: p });
+    g.shake = 7; await pan(p.x, p.y, .4); CS.cam = null;
+  });
+  if (G !== g) return;
+  const bx = b.x, by = b.y; dropActor(b); spawnBoss(g, 5, bx, by); addEnemy(g, 'jiao', bx - 22, by + 10); addEnemy(g, 'jiao', bx + 22, by + 10);
+  errand(''); g.errand = ''; g.state = 'play'; last = 0;
+};
+CHS.c5end = (g, x, y) => nightScene(g, g.p.x, g.p.y, 600, async () => {
+  const p = g.p, H = PLACES.hall; p.face = x >= p.x ? 1 : -1; pan((p.x + x) / 2, (p.y + y) / 2 - 16, .7);
+  const b = actor(null, x, y, { sp: 'lang', alpha: .85, glow: 18, face: -p.face }); b.nm = NAMES.lang; music('lament'); await csWait(1);
+  const m = g.master || actor('master', H.x - 26, H.y + 8, { glow: 20 });
+  await play([['b', '我……是……你……们……扎……的。'], ['b', '眼……睛……是……你……们……点……的。'], ['m', '……是。是我们。']], { b, m, a: p });
+  part(g, x, y - 16, '#ffb050', 60, 80, 1.1, 2); await tween(b, 'alpha', 0, 1.4); dropActor(b);
+  const r = actor(null, H.x, H.y - 2, { sp: 'yao', alpha: 0, glow: 26, face: -1 }); r.nm = NAMES.yao;
+  pan(H.x, H.y - 16, .8); await tween(r, 'alpha', 1, 1.6); sfx('motif'); m.face = 1;
+  await play([['r', '长明。'], ['m', '……红药。'], ['r', '你回头了。'], ['m', '晚了三十年。'], ['r!', '…'], ['r', '我只有一句话要问。已经问完了。'], ['r', '明天是十五。我想回去看一眼。看一眼就走。'], ['a', '我们送你。']], { r, m, a: p });
+  await got(p, '红纸 ×2。明天，七月十五。');
+  dropActor(r); dropActor(m); g.master = null;
+});
+/* 十五 */
+CHS.c6start = async g => {
+  const p = g.p, H = PLACES.hall, E = g.escort, gifts = giftN() >= 3, hearts = heartN() >= 5; g.state = 'cut'; clearInput();
+  let key = '';
+  await runScene(async () => {
+    banish(g, p.x, p.y, 600); music('lamentSoft'); pan(H.x, H.y - 8, .1);
+    const m = E.ms = actor('master', H.x - 24, H.y + 10, { glow: 22, face: 1 }), r = E.yao = actor(null, H.x + 2, H.y + 2, { sp: 'yao', glow: 26, face: -1 }); r.nm = NAMES.yao;
+    p.face = -1; await csWait(.8);
+    if (gifts) {
+      await play([['a', '河灯，写了你的名字。嫁衣，补全了。轿子是新的，红纸扎的。'], ['r!', '…'], ['r', '回门礼……是娘家给备的。'], ['r', '三十年了。头一回有人给我备。'], ['m', '走吧。我扶着你。阿烬，灯在前头。'], ['r', '路过戏台和绣楼，让我停一停。']], { r, m, a: p });
+      g.zhou && (g.zhou.x = GATE.x + 26);
+    } else {
+      await play([['r', '回门，是要带礼的。'], ['r', '我两手空空。这道门槛，我迈不过去。'], ['m', '……阿烬。'], ['a', '是我没备齐。'], ['r', '不怪你。三十年前，也没有人备。']], { r, m, a: p });
+      key = hearts ? 'end3' : 'end4';
+    }
+  });
+  if (G !== g) return;
+  if (key) { await runScene(() => endingScene(key)); finishGame(key); return; }
+  E.st = 'walk'; E.call = 0; escortGoal(g); g.state = 'play'; last = 0;
+};
+const escBeat = (g, fn) => nightScene(g, g.p.x, g.p.y, 260, async () => { const E = g.escort; pan(E.yao.x, E.yao.y - 12, .7); music('lamentSoft'); await fn(E.yao, E.ms, g.p); }).then(() => { if (G !== g) return; const E = g.escort; E.leg++; E.st = 'walk'; escortGoal(g); });
+CHS.c6_stage = g => escBeat(g, async (r, m, p) => {
+  await play([['r', '那一夜的戏，我一句也没听见。锣太响了。'], ['a', '有个孩子替你记着一句。唱了三十年。'], ['r!', '…'], ['r', '唱得好不好？'], ['a', '不好。'], ['r', '……那也该有人听完。']], { r, m, a: p });
+  await csWait(.8); await emote(r, '♪', 1.6);
+});
+CHS.c6_loft = g => escBeat(g, async (r, m, p) => {
+  await play([['r', '那扇窗的窗纸，是我自己糊的。'], ['a', '锁开了。窗也都推开了。'], ['r', '莲花呢？'], ['a', '开全了。另外半朵，是镇上人补的。'], ['r!', 'tear'], ['r', '针脚比我的密。……替我谢她。']], { r, m, a: p });
+});
+CHS.c6_gate = async g => {
+  const p = g.p, E = g.escort, hearts = heartN() >= 5; g.state = 'cut'; clearInput();
+  await runScene(async () => {
+    banish(g, p.x, p.y, 600); pan(GATE.x, GATE.y + 6, .8); const r = E.yao, m = E.ms, z = g.zhou;
+    const huo = actor('huo', GATE.x - 30, GATE.y + 4, { glow: 26, face: 1 });
+    if (hearts) {
+      music('lamentSoft');
+      const folk = HEART_ALL.filter(k => k !== 'zhou' && SAVE.heart[k]).map((k, i) => actor(k, GATE.x - 60 + i * 24, GATE.y - 40, { alpha: 0, glow: 18 }));
+      for (const [i, a] of folk.entries()) { tween(a, 'alpha', 1, .8); walk(a, GATE.x - 66 + i * 26, GATE.y - 8 + (i % 2) * 8, 30); }
+      await csWait(1.6);
+      await play([['z', '今夜，不敲了。'], ['r', '……灯都亮着。'], ['h', '姑娘，一抬头就看得见吧！']], { r, m, z, h: huo, a: p });
+      if (folk[0]) await say(folk[0], '红药姑娘……回来了。');
+      await play([['r', '我回来看一眼。'], ['r!', '…'], ['r', '看过了。送我到河边吧。']], { r, m, a: p });
+      E.folk = folk;
+    } else {
+      music('lament');
+      await play([['r', '灯都黑着。'], ['h', '……还有我这一盏！'], ['m', '他们在门后头。'], ['r', '我知道。三十年前也是。'], ['z!', 'tear'], ['z', '今夜我不敲了。可我……开不了别人家的门。'], ['r', '走吧。到河边去。']], { r, m, z, h: huo, a: p });
+    }
+    E.huo = huo; await pan(p.x, p.y, .4); CS.cam = null;
+  });
+  if (G !== g) return;
+  E.leg++; E.st = 'walk'; escortGoal(g); resumeNight(g);
+};
+CHS.c6_river = async g => {
+  const p = g.p, E = g.escort, key = heartN() >= 5 ? 'end1' : 'end2'; g.state = 'cut'; clearInput();
+  await runScene(async () => {
+    banish(g, p.x, p.y, 600); music('lamentSoft'); pan(E.yao.x, E.yao.y - 10, .8);
+    if (SAVE.two) await play([['a', '还有两文钱。撑船的托我还你。'], ['r!', '…'], ['r', '他还记得。……那这趟船，我坐得起了。']], { r: E.yao, m: E.ms, a: p });
+    await csWait(.6);
+    await endingScene(key);
+  });
+  finishGame(key);
+};
+// test entry: #cut-c3a and the like set the story up to that scene and play it with auto-advancing lines
+function chapTest(name) {
+  const m = /^c(\d)(_?\w*)$/.exec(name); if (!m) return false;
+  const n = +m[1], part = m[2], f = SAVE.flags; Object.assign(f, { intro: true, horse: true, xiaoman: true, temple: true, bride: true });
+  for (let i = 2; i < n; i++) f['c' + i] = f['c' + i + 'a'] = f['c' + i + 'n'] = f['c' + i + 'b'] = true;
+  SAVE.day = CH_START[n]; SAVE.mats = { zhu: 30, zhi: 30, hui: 30, hong: 9 }; SAVE.goods = fixSave({ goods: { yb: 9, xz: 9, dl: 9, ma: 2, hd: 9, jy: 9, zr: 9 }, mats: {} }).goods; SAVE.said = {}; ROADS = null;
+  const C = CHAPS[n];
+  if (n === 6) {
+    for (let i = 2; i <= 5; i++) f['c' + i] = true;
+    if (/g/.test(part)) for (const k of GIFTS) SAVE.goods[k] = 1; if (/h/.test(part)) for (const k of HEART_ALL) SAVE.heart[k] = 1;
+    if (/m/.test(part)) { enterShop(); return true; }
+    startNight(); return true;
+  }
+  if (part === 'a' || part === 'b' || part === '0') {
+    if (part === 'b') f[C.id + 'a'] = f[C.id + 'n'] = true;
+    SAVE.zhouDay = part === '0' ? 0 : SAVE.day; if (part !== '0') SAVE.said[chapKey()] = 1;
+    SAVE.zhouSaid = n > 2 || part !== '0' ? 'bride' : 'temple'; SAVE.bodyTip = 1;
+    genCustomers(); SAVE.arrived = part === '0' ? 0 : SAVE.day; enterShop();
+    if (part !== '0') setTimeout(() => deliver(SAVE.cust.findIndex(c => c.scene === C.id + part)), 500);
+    return true;
+  }
+  f[C.id + 'a'] = true; if (part !== 'n') f[C.id + 'n'] = f[C.id + 'b'] = true;
+  f.soul = true; SAVE.guide = 99; startNight(); const P = PLACES[C.place]; G.p.x = P.x + 60; G.p.y = P.y + 70; if (part === 'n') setTimeout(() => { G.p.x = G.goal.x + 20; G.p.y = G.goal.y + 5; }, 3500); G.p.hp = G.p.maxhp = 9999; G.t = STAGE_LEN * 2 + 2; G.stage = 2;
+  if (part === 'end') { G.goal.done = 1; G.chBoss = n; chapBossDown(G, { chap: n, x: P.x, y: P.y + 30 }); }
+  return true;
+}
 /* ---------- loop ---------- */
 let last = 0, sepiaOn = false;
 const TESTCLOCK = /^#(cut|shop|night)/.test(location.hash);   // headless runs have no animation frames; drive the loop from a timer
@@ -3728,6 +4423,7 @@ else if (HASH.indexOf('#cut') === 0) {
   else if (name === 'brideend') { day(3, { horse: true, xiaoman: true, temple: true }); night(); brideEnd(G, G.p.x + 44, G.p.y - 8); }
   else if (/^(end[1-4]|comicopen)$/.test(name)) { day(3, { horse: true }); enterShop(); setTimeout(() => previewComic(name === 'comicopen' ? 'open' : name), 600); }
   else if (name === 'dead') { day(1, {}); night(); G.p.hp = 0; endNight('dead'); }
+  else if (chapTest(name)) {}
 }
 else if (HASH.indexOf('#night') === 0) {
   /* #night, #nightL (walk left), #nightD (walk down), #nightU (walk up): a static look at the night with every enemy type on screen */
@@ -3745,8 +4441,8 @@ else if (HASH.indexOf('#audio') === 0) (async () => {
     for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; sq += v * v; }
     return { d, r: [+pk.toFixed(3), +Math.sqrt(sq / d.length).toFixed(4)] };
   };
-  for (const m of ['shop', 'night0', 'night2', 'night4', 'title', 'lament', 'lamentSoft']) {
-    const name = m.replace(/\d/, ''), k = +(m.match(/\d/) || [0])[0];
+  for (const m of ['shop', 'shop2', 'shop3', 'shop4', 'night0', 'night2', 'night4', 'title', 'lament', 'lamentSoft']) {
+    const name = TRACK[m] ? m : m.replace(/\d/, ''), k = TRACK[m] ? 0 : +(m.match(/\d/) || [0])[0];
     const r = await render(112, g => { let t = .1; for (let bar = 0; t < 110; bar++) t += TRACK[name](g.music, bar, t, k); });
     out[m] = r.r; if (HASH === '#audio-' + m) dump = r.d;
   }
