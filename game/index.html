@@ -274,7 +274,7 @@ body.shop #helpBtn{display:block}
 @media (max-width:699px){#goodLine{padding-left:0;border-left:0}}
 @media (max-height:480px){#popBody{max-height:calc(100vh - 136px)}#pop .row{padding:2px 8px;margin-bottom:3px}#pop .tabs{margin-bottom:4px}#pop .tab{font-size:16px;padding:1px 6px 3px}}
 /* v8: two pages on the upgrade wall, effect text inside a speech bubble */
-#pop .tabs{display:flex;gap:6px;margin:0 0 7px}
+#pop .tabs{display:flex;gap:6px;margin:0 0 7px;position:sticky;top:0;z-index:1;background:rgb(9,11,19);padding-bottom:2px}
 #pop .tab{flex:1;font:inherit;font-family:var(--brush);font-size:18px;line-height:1.2;padding:3px 6px 5px;color:#b9b4a6;background:rgba(255,255,255,.04);border:1px solid var(--line);cursor:pointer}
 #pop .tab.on{color:#1a1206;background:var(--gold);border-color:var(--gold);cursor:default}
 #pop .tab .key{display:none;margin-right:5px;vertical-align:2px}
@@ -365,6 +365,7 @@ img.sm{image-rendering:auto!important}
 #film.vid #filmV{display:block}
 #film.vid #filmC{display:none}
 #film.vid.play #filmV{opacity:1}
+@media (orientation:portrait) and (max-width:700px){#film.vid.play:after{content:"把手机横过来看，画面更大";position:absolute;left:0;right:0;bottom:22%;text-align:center;color:#a99d84;font-size:14px;letter-spacing:.15em;pointer-events:none}}
 #filmPlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;padding:14px 26px;font:inherit;font-family:var(--brush);font-size:20px;letter-spacing:.2em;color:#efe3c4;background:rgba(20,16,12,.82);border:1px solid #8a7a58;border-radius:4px;cursor:pointer}
 #filmPlay.on{display:block}
 #filmT.title small{font-size:clamp(14px,2.6vw,20px);letter-spacing:.5em;margin-right:-.5em;color:#b9a986}
@@ -1662,7 +1663,7 @@ function render() {
     const rings = [[1.8, .22], [1.5, .3], [1.24, .4], [1, .55], [.74, .75], [.45, .6]];
     if (R > 1 && !g.hideP) for (const [k, a] of rings) { dctx.fillStyle = 'rgba(0,0,0,' + a + ')'; dctx.beginPath(); dctx.arc(lx, ly, R * k, 0, TAU); dctx.fill(); }
     for (const a of CS.actors) if (a.glow > 0) {
-      const gr = a.glow * (1 + .03 * Math.sin(now * 9 + a.seed)) * Math.min(1, a.alpha * 1.7);
+      const gr = a.glow * (1 + .03 * Math.sin(now * 9 + a.seed)) * Math.max(0, Math.min(1, a.alpha * 1.7)); if (!(gr > .5)) continue;   // a fading actor's alpha can dip a hair below zero
       for (const [k, al] of rings) { dctx.fillStyle = 'rgba(0,0,0,' + al + ')'; dctx.beginPath(); dctx.arc(a.x - camx, a.y - camy - 8 - a.z, gr * k, 0, TAU); dctx.fill(); }
     }
     const hole = (x, y, r) => { dctx.moveTo(x + r, y); dctx.arc(x, y, r, 0, TAU); };
@@ -2098,21 +2099,22 @@ function drawEmotes() {
   for (const a of CS.actors.concat([G.p])) if (a.emote && a._f && EM[a.emote]) spr(EM[a.emote], a._sx + 6, a._yy - a._h + 3, false, false);
 }
 // small talk that carries the back story: one exchange per customer for each stage of the story, heard once
-const storyStage = () => { const f = SAVE.flags; return f.bride ? 3 : f.temple ? 2 : f.xiaoman ? 1 : 0; };
+const storyStage = () => { const f = SAVE.flags; return f.c5 ? 4 : f.bride ? 3 : f.temple ? 2 : f.xiaoman ? 1 : 0; };   // 4 = 十五: no more small talk
+const LINE15 = { huo: '今晚我举灯去牌坊底下。先买一盏亮的。', tu: '十五了。给祖上烧，也给她烧一份。', shu: '中元。两把香烛，一把给先父。', mi: '十五祭祖，元宝香烛各两份。……今年不讲价了。', xiu: '十五了。今晚的窗外头，会很亮吧。' };
 const pickLine = (v, d) => Array.isArray(v) ? v[(Math.random() * v.length) | 0] : (v || d);
 const GOSSIP = {
   wang: [[['c', '你师父走的那晚，我听见铜铃响了一路。'], ['c', '往镇外去的。铃声不慌，像是自己愿意去。'], ['a', '……我会把他找回来。'], ['c', '好孩子。夜里灯别灭。']]],
   huo: [
-    [['c', '前晚我收摊晚，看见长明叔提着灯往镇外走。'], ['c', '我喊他，他没回头……像是跟着什么。'], ['a', '往哪边？'], ['c', '乱葬岗那头。我没敢跟。']],
+    [['c', '长明叔走的那晚，我收摊晚，看见他提着灯往镇外走。'], ['c', '我喊他，他没回头……像是跟着什么。'], ['a', '往哪边？'], ['c', '乱葬岗那头。我没敢跟。']],
     [['c', '听说了吗？有人夜里见着一顶红轿子，没人抬，自己走。'], ['a', '不是没人抬。'], ['c', '……你别吓我，我今晚还得走夜路呢！']],
     [['c', '我爷爷说，三十年前镇上嫁过一个外乡姑娘，轿子出了镇口就再没回来。'], ['a', '他还说什么了？'], ['c', '说完就让我别打听。']],
     [['c', '昨晚四更，我听见镇外有铃响。是长明叔那只铜铃吧？'], ['a', '是。他还活着。'], ['c', '那就好！回来我请他喝酒！']]
   ],
   tu: [
-    [['c', '初一那晚我的猪叫了一宿，栏都撞坏了。'], ['c', '畜生比人灵。有东西从镇口过。'], ['a', '我夜里去看看。'], ['c', '带上灯，别逞能。']],
+    [['c', '长明叔走的那晚，我的猪叫了一宿，栏都撞坏了。'], ['c', '畜生比人灵。有东西从镇口过。'], ['a', '我夜里去看看。'], ['c', '带上灯，别逞能。']],
     [['c', '李嫂今早来买肉了。一年了，头一回。'], ['a', '小满骑上马了。'], ['c', '……好。这块肉算我的，你给她送去。']],
     [['c', '庙祝那老东西跟你说了？三十年前那事，镇上老的都有份。'], ['a', '你爹也是？'], ['c', '抬轿的，就是我爹。他到死没睡过一个整觉。']],
-    [['c', '新娘子……走了？'], ['a', '走了。'], ['c', '十五的头炷香，我给她烧。元宝多扎些，钱我出。']]
+    [['c', '听说你四更跟新娘子照了面？'], ['a', '照了。她没走，她在等十五。'], ['c', '……十五的头炷香，我给她烧。元宝多扎些，钱我出。']]
   ],
   shu: [
     [['c', '令师失踪，我翻了镇志。'], ['c', '“七月初一夜，守夜人提灯出镇。”这一句，三十年前也记过一回。'], ['a', '三十年前？'], ['c', '后面那一页，被人撕了。']],
@@ -2130,7 +2132,7 @@ const GOSSIP = {
     [['c', '那敲窗的声音……总在四更。'], ['a', '敲几下？'], ['c', '三下就停。像在问路。']],
     [['c', '我照你说的，在窗台放了一盏纸灯。'], ['c', '昨晚没人敲窗。可灯挪了地方，朝着镇外。'], ['a', '她在找人。']],
     [['c', '她的盖头……针脚是外乡的绣法。'], ['c', '角上绣了半朵并蒂莲，另一半没绣完。'], ['a', '没人等她绣完。']],
-    [['c', '我把那半朵莲绣完了，十五烧给她。'], ['a', '她会收到的。']]
+    [['c', '那半朵并蒂莲，我夜里试着描了一回。针总扎手。'], ['a', '不是你该绣的。'], ['c', '那该谁绣？'], ['a', '我还在找。']]
   ]
 };
 const ICON = {};
@@ -2158,11 +2160,14 @@ function genCustomers() {
   if (SAVE.day >= 2 && !f.horse) list.push({ who: '李嫂', sp: 'li', lines: ['阿烬……给小满扎一匹纸马吧。', '他生前，最想骑马。'], want: { ma: 1 }, pay: 55, flag: 'horse', story: true });
   if (f.xiaoman && !f.temple) list.push({ who: '庙祝', sp: 'zhu', lines: ['想听三十年前的事？', '先把十五法事要用的东西备齐。'], want: { dl: 2, xz: 2 }, pay: 60, flag: 'temple', story: true });
   chapCustomers(list);
-  const pool = WALKINS.filter(w => !list.some(c => c.sp === w.sp));
+  // on the first day the walk-in is one the starting materials can still serve after 王婆, so the first evening does not open with a failure
+  const pool = WALKINS.filter(w => !list.some(c => c.sp === w.sp) && (SAVE.day > 1 || w.sp === 'huo' || w.sp === 'xiu'));
   for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
   const total = SAVE.day === 1 ? 2 : 3;
   while (list.length < total && pool.length) list.push(pool.pop());
   SAVE.cust = list.map(c => Object.assign({ done: false, arrived: false }, c));
+  // on 十五 the walk-ins do not repeat their early-month worries
+  if (SAVE.flags.c5) for (const c of SAVE.cust) if (!c.story && LINE15[c.sp]) { c.lines = [LINE15[c.sp]]; c.reply = ['好。', '这就给您备。']; c.thanks = ['多谢，阿烬。', '今晚……都会好的。']; }
 }
 const wantHtml = w => Object.keys(w).map(k => img(sprIcon('g_' + k)) + '×' + w[k]).join(' ');
 const canDeliver = c => Object.keys(c.want).every(k => SAVE.goods[k] >= c.want[k]);
@@ -2206,7 +2211,9 @@ function popHtml() {
       '<div class="acts"><button class="sbtn pri" data-act="deliver" data-i="' + POP.i + '"' + (ok ? '' : ' disabled') + '>' + (ok ? KEY('F') : '') + '交货</button>' + (ok ? '' : go('desk', '去案台扎', true)) + '</div>';
   }
   if (k === 'desk') {
-    const GK = goodKeys(), any = GK.some(canCraft), main = GK.find(id => wanted(id) > SAVE.goods[id] && canCraft(id));
+    // what a customer is waiting for comes first, then the return gifts not yet made, then the rest: on a small screen the list scrolls
+    const rank = id => wanted(id) > SAVE.goods[id] ? 0 : GOODS[id].gift && !(SAVE.goods[id] > 0) ? 1 : 2;
+    const GK = goodKeys().map((id, i) => [id, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map(x => x[0]), any = GK.some(canCraft), main = GK.find(id => wanted(id) > SAVE.goods[id] && canCraft(id));
     return GK.map((id, n) => {
       const gd = GOODS[id], w = wanted(id);
       return '<div class="row">' + img(sprIcon('g_' + id), 'gi') + '<div class="rmain"><div class="rname">' + gd.name + ' <span class="rsub">现有 ' + SAVE.goods[id] + '</span>' + (w > SAVE.goods[id] ? '<em>客人要 ' + w + '</em>' : gd.gift ? '<em>回门礼</em>' : '') +
@@ -2577,7 +2584,7 @@ async function openingScene() {
   // 初一夜: the master follows the red sedan; told as comic pages, then acted in the shop
   await fade(1, 0);
   music('hush');
-  await caption('七月初一 · 夜', 1.5);
+  await caption('七月初一 · 子夜', 1.5);
   await comic(COMIC.open);
   music('');
   shopStage();
@@ -2636,7 +2643,7 @@ async function zhouMorning() {
   else if (key === 'temple') { await say(z, '四更，她会来。'); await say(z, '灯油添足，剑磨快。'); await hop(AJ); }
   else if (key === 'bride') {
     AJ.carry = 'bell'; sfx('motif'); await emote(z, '!', .8);
-    await say(z, '陆师傅的铃！'); await say(AJ, '还是温的。');
+    await say(z, '陆师傅的铃！'); await say(AJ, '从新娘子手里掉下来的。');
     await say(z, '那他就还活着……在乱葬岗深处。'); AJ.carry = null;
   }
   if (tip) {
@@ -2816,7 +2823,7 @@ async function endingScene(key) {
 function previewComic(key) {
   if (CS.on || SCENE !== 'shop') return;
   closePop(); SHOPGO++;
-  runScene(key === 'open' ? async () => { await fade(1, .6); music('hush'); await caption('七月初一 · 夜', 1.5); await comic(COMIC.open); music(''); await fade(0, .6); } : () => endingScene(key));
+  runScene(key === 'open' ? async () => { await fade(1, .6); music('hush'); await caption('七月初一 · 子夜', 1.5); await comic(COMIC.open); music(''); await fade(0, .6); } : () => endingScene(key));
 }
 
 /* ---------- a thing that happens in the night: a lost soul asks the way home, acted on the field ---------- */
@@ -2922,7 +2929,7 @@ async function xiaomanScene(g) {
       const sg = sedanGroup(vx - 80, vy + 18, 'paper', { alpha: .6, glow: 18 }), m = actor('master', vx - 130, vy + 30, { alpha: .6, glow: 28 });
       await pan(vx, vy + 34, 1);
       await Promise.all([sg.go(vx + 30, vy - 30, 36), walk(m, vx - 14, vy - 4, 36)]);
-      await say(k, '提灯爷爷跟着红轿子，上山了。');
+      await say(k, '提灯爷爷跟着红轿子，往河那边去了。');
       sg.go(vx + 70, vy - 130, 40); await walk(m, vx + 40, vy - 90, 40);
       sg.drop(); dropActor(m);
       await pan((p.x + n.x) / 2, (p.y + n.y) / 2 - 8, .8);
@@ -4071,7 +4078,7 @@ CHS.heart = async (a, c) => {
 /* chapter 2 · 河灯 */
 CHS.c2a = async a => {
   music('lamentSoft');
-  await play([['l', '他有马了，夜里就不哭了。'], ['l!', '…'], ['l', '可他说，渡口有个提灯的爷爷，天天坐在那儿等船。'], ['a!', '!'], ['a', '提灯的……腰上是不是挂着铜铃？'],
+  await play([['l', '他有马了，夜里就不哭了。'], ['l!', '…'], ['l', '可他说，渡口有个提灯的爷爷，这几天总坐在那儿等船。'], ['a!', '!'], ['a', '提灯的……腰上是不是挂着铜铃？'],
     ['l', '铃没了，他说。爷爷把铃给了别人。'], ['l', '今夜我把灯放下水。你去渡口，替我看它漂远没有。']], { l: a, a: AJ });
 };
 CHS.c2n = (g, k) => nightScene(g, k.x, k.y, 140, async () => {
@@ -4085,7 +4092,7 @@ CHS.c2n = (g, k) => nightScene(g, k.x, k.y, 140, async () => {
 });
 CHS.c2b = async a => {
   await play([['a', '掌柜的。你爹那本账，记的是什么？'], ['m^', 90], ['m!', '!'], ['m', '谁、谁跟你提的账！'], ['a', '渡口的孩子。'], ['m!', 'sweat'],
-    ['m', '……我爹临死前说，那本账他不敢烧，也不敢留，沉在渡口了。'], ['m', '我只见过一回。那年我七岁，趴在柜台底下。']], { m: a, a: AJ });
+    ['m', '……我爹临死前说，那本账他不敢烧，也不敢留，沉在渡口了。'], ['m', '我只见过一回。那年我十岁，趴在柜台底下。']], { m: a, a: AJ });
   await comicBeat('c2', '三十年前 · 渡口');
   await play([['m', '七盏灯，一家一盏。我爹说，放够三十年，就两清了。'], ['a', '今年是第三十年。'], ['m!', '…'], ['m', '……所以她回来了，是不是。']], { m: a, a: AJ });
 };
@@ -4271,7 +4278,9 @@ CHS.c6_stage = g => escBeat(g, async (r, m, p) => {
   await csWait(.8); await emote(r, '♪', 1.6);
 });
 CHS.c6_loft = g => escBeat(g, async (r, m, p) => {
-  await play([['r', '那扇窗的窗纸，是我自己糊的。'], ['a', '锁开了。窗也都推开了。'], ['r', '莲花呢？'], ['a', '开全了。另外半朵，是镇上人补的。'], ['r!', 'tear'], ['r', '针脚比我的密。……替我谢她。']], { r, m, a: p });
+  // the windows stand open only if 绣娘 kept her word (her unpaid order); otherwise the lock is off but the house stays shut
+  if (SAVE.heart.xiu) await play([['r', '那扇窗的窗纸，是我自己糊的。'], ['a', '锁开了。窗也都推开了，是绣娘推的。'], ['r', '莲花呢？'], ['a', '开全了。另外半朵，是我照着你的针脚补的。'], ['r!', 'tear'], ['r', '针脚比我的密。……替我谢谢推窗的人。']], { r, m, a: p });
+  else await play([['r', '那扇窗的窗纸，是我自己糊的。'], ['a', '锁开了。'], ['r', '窗还关着。'], ['a', '……'], ['r', '莲花呢？'], ['a', '开全了。另外半朵，是我照着你的针脚补的。'], ['r!', 'tear'], ['r', '针脚比我的密。……谢谢你。']], { r, m, a: p });
 });
 CHS.c6_gate = async g => {
   const p = g.p, E = g.escort, hearts = heartN() >= 5; g.state = 'cut'; clearInput();
@@ -4641,6 +4650,8 @@ TRACK.scrollSoft = (B, bar, t) => scrollBar(B, bar, t, true);
 let last = 0, sepiaOn = false;
 const TESTCLOCK = /^#(cut|shop|night)/.test(location.hash);   // headless runs have no animation frames; drive the loop from a timer
 const PHONE = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+// the title card's keyboard help means nothing on a phone: say what the fingers do instead
+if (PHONE) { const k = document.querySelector('#startScreen .keys'); if (k) k.innerHTML = '白天开铺扎纸，夜里提灯巡夜<br>白天：点客人和东西，阿烬会走过去<br>夜里：按住屏幕拖着走，武器自己出手<br>背篓满了或灯油见底，走回镇口牌坊下站一会儿就能回镇'; }
 function frame(ts) {
   if (!TESTCLOCK) requestAnimationFrame(frame);   // booked first: one bad frame must not freeze the game
   if (PHONE && last && ts - last < 10) return;   // 120 Hz phones: draw every other refresh (60 a second), half the heat
