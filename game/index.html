@@ -361,6 +361,12 @@ img.sm{image-rendering:auto!important}
 #filmC{position:absolute;inset:0;width:100%;height:100%;display:block}
 #filmT{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;pointer-events:none;opacity:0;transition:opacity 1.1s;color:#efe3c4;font-family:var(--brush);text-shadow:0 2px 18px #000}
 #filmT.on{opacity:1}
+#filmV{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#060504;display:none;opacity:0;transition:opacity .8s}
+#film.vid #filmV{display:block}
+#film.vid #filmC{display:none}
+#film.vid.play #filmV{opacity:1}
+#filmPlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;padding:14px 26px;font:inherit;font-family:var(--brush);font-size:20px;letter-spacing:.2em;color:#efe3c4;background:rgba(20,16,12,.82);border:1px solid #8a7a58;border-radius:4px;cursor:pointer}
+#filmPlay.on{display:block}
 #filmT.title small{font-size:clamp(14px,2.6vw,20px);letter-spacing:.5em;margin-right:-.5em;color:#b9a986}
 #filmT.title b{font-weight:400;font-size:clamp(44px,11vw,96px);letter-spacing:.24em;margin-right:-.24em;line-height:1.1}
 #filmT.verse{flex-direction:row-reverse;gap:clamp(22px,5vw,54px)}
@@ -399,7 +405,7 @@ body.filming .cornbtn,body.filming #helpBtn{display:none}
   <div id="fade"></div>
   <div id="fps"></div>
   <div id="comic"></div>
-  <div id="film"><canvas id="filmC"></canvas><div id="filmT"></div></div>
+  <div id="film"><canvas id="filmC"></canvas><video id="filmV" playsinline webkit-playsinline preload="none"></video><div id="filmT"></div><button id="filmPlay" type="button">点一下播放</button></div>
   <div id="caption"></div>
   <div id="cutTip">点一下或按空格继续</div>
   <button id="skipBtn" type="button">跳过 ▸▸</button>
@@ -2189,7 +2195,7 @@ function popHtml() {
     '<b>夜里</b><span>' + KEY('W') + KEY('A') + KEY('S') + KEY('D') + ' 或方向键走动，武器自己出手</span><b></b><span>' + KEY('P') + ' 暂停，' + KEY('F') + ' 全屏，升级时按 ' + KEY('1') + KEY('2') + KEY('3') + ' 选</span>' +
     '<b>手机</b><span>白天点人和东西；夜里按住屏幕拖着走。横过来屋子更大</span><b>对话</b><span>点一下或按空格：先把这句显示完，再到下一句</span></div>' +
     '<div class="prev"><b>分镜</b><span>开场和四个结局的漫画。正式的结局在七月十五那一夜</span><div class="acts">' + [['open', '开场'], ['end1', '《落灯》'], ['end2', '《长明》'], ['end3', '《封门》'], ['end4', '《换灯》']].map(([k, t]) => '<button class="sbtn" data-act="comic" data-id="' + k + '">' + t + '</button>').join('') + '</div></div>' +
-    (Object.keys(FILM).some(k => FILM[k].ready) ? '<div class="prev"><b>章末故事</b><span>每章打完头目后放的水墨小故事</span><div class="acts">' + Object.keys(FILM).filter(k => FILM[k].ready).map(k => '<button class="sbtn" data-act="film" data-id="' + k + '">《' + FILM[k].title + '》</button>').join('') + '</div></div>' : '');
+    (Object.keys(FILM).some(k => FILM[k].ready) ? '<div class="prev"><b>章末故事</b><span>每章打完头目后放的动画小故事，有旁白</span><div class="acts">' + Object.keys(FILM).filter(k => FILM[k].ready).map(k => '<button class="sbtn" data-act="film" data-id="' + k + '">《' + FILM[k].title + '》</button>').join('') + '</div></div>' : '');
   if (k === 'book') return bookHtml();
   if (k === 'cust') {
     const c = SAVE.cust[POP.i], ok = canDeliver(c);
@@ -4329,9 +4335,11 @@ function chapTest(name) {
 /* ---------- v15: chapter-end ink-wash films (章末水墨小故事) ----------
    A film is a list of painted shots. Each shot is shown through a slow camera move; one shot bleeds into the next like ink
    spreading on paper (dark ink first, the picture develops inside it). Drifting ash, rain, lantern light and mist are drawn on top.
-   No words except the title card and a closing couplet. A shot may later be swapped for a video clip (vid: 'name'). */
+   No words except the title card and a closing couplet.
+   v16: a film with vid: 'name' is a finished video (art/name.mp4, with its own sound and narration); it plays between the
+   title card and the couplet in place of the painted shots. */
 const FILM = {
-  f1: { ch: '第一章 · 纸马', title: '竹马', verse: ['生前竹作马', '身后纸为鞍'], mus: 'scrollSoft', shots: [
+  f1: { ch: '第一章 · 纸马', title: '竹马', verse: ['生前竹作马', '身后纸为鞍'], mus: 'scrollSoft', vid: 'film_f1', ready: 1, shots: [
     { im: 'f1a', a: [.42, .55, 1.16], b: [.56, .5, 1.04], fx: 'dust' },
     { im: 'f1b', a: [.6, .5, 1.05], b: [.45, .55, 1.18], fx: 'dust' },
     { im: 'f1c', a: [.5, .42, 1.04], b: [.5, .58, 1.16], fx: 'lamp' },
@@ -4339,7 +4347,7 @@ const FILM = {
     { im: 'f1e', a: [.5, .5, 1.02], b: [.5, .62, 1.2], fx: 'lamp mist', d: 6 },
     { im: 'f1f', a: [.62, .5, 1.18], b: [.46, .5, 1.04], fx: 'ash' },
     { im: 'f1g', a: [.4, .58, 1.2], b: [.56, .46, 1.02], fx: 'ember lamp', d: 8 }] },
-  f2: { ch: '第二章 · 河灯', title: '两文钱', verse: ['收钱只渡来时路', '留得两文等归人'], mus: 'scroll', shots: [
+  f2: { ch: '第二章 · 河灯', title: '两文钱', verse: ['收钱只渡来时路', '留得两文等归人'], mus: 'scroll', vid: 'film_f2', ready: 1, shots: [
     { im: 'f2a', a: [.5, .44, 1.06], b: [.5, .68, 1.36], fx: 'dust' },
     { im: 'f2b', a: [.3, .36, 1.5], b: [.62, .5, 1.1], fx: 'mist', glow: [[.415, .49, .2]], d: 7.5 },
     { im: 'f2c', a: [.44, .6, 1.34], b: [.5, .5, 1.06], fx: 'mist', glow: [[.525, .83, .06]], d: 7 },
@@ -4478,6 +4486,39 @@ function fmLoad(F) {
     const im = new Image(); FM.imgs[s.im] = im; im.onload = im.onerror = () => res(); im.src = 'art/' + s.im + '.webp';
   })));
 }
+// ---- v16: films that are finished videos ----
+// The file is fetched whole and played from memory, so the phone app (which serves files without byte ranges) can play it too.
+function fmVidFetch(F) {
+  const src = 'art/' + F.vid + '.mp4';
+  return fetch(src).then(r => r.ok ? r.blob() : null).then(b => b && b.size > 1000 ? URL.createObjectURL(new Blob([b], { type: 'video/mp4' })) : src).catch(() => src);
+}
+// plays the video to its end; true if it ran through, false if it was skipped or could not play
+function fmVideo(F, url) {
+  const root = $('film'), v = $('filmV'), btn = $('filmPlay');
+  return new Promise(res => {
+    let over = false, iv = 0, started = false;
+    const fin = ok => { if (over) return; over = true; clearInterval(iv); v.onended = v.onerror = v.onplaying = null; btn.onclick = null; btn.classList.remove('on'); try { v.pause(); } catch (e) {} res(ok); };
+    const go = () => { const p = v.play(); if (p && p.catch) p.catch(() => { if (!over && !started) btn.classList.add('on'); }); };
+    FM.vurl = url; root.classList.add('vid'); v.muted = !AU.on; v.volume = 1; v.src = url;
+    v.onplaying = () => { started = true; btn.classList.remove('on'); root.classList.add('play'); };
+    v.onended = () => fin(true); v.onerror = () => fin(false);
+    btn.onclick = e => { e.stopPropagation(); go(); };
+    const t0 = performance.now();
+    iv = setInterval(() => {
+      if (CS.skip || !FM.on) return fin(false);
+      v.muted = !AU.on;
+      if (!started && !btn.classList.contains('on') && performance.now() - t0 > 12000) fin(false);   // never started: do not hold the game
+    }, 100);
+    go();
+  });
+}
+function fmVidOff() {
+  const v = $('filmV'), root = $('film'); if (!v) return;
+  try { v.pause(); } catch (e) {}
+  if (v.getAttribute('src')) { v.removeAttribute('src'); try { v.load(); } catch (e) {} }
+  if (FM.vurl && FM.vurl.indexOf('blob:') === 0) { try { URL.revokeObjectURL(FM.vurl); } catch (e) {} }
+  FM.vurl = ''; if (root) { root.classList.remove('vid'); root.classList.remove('play'); } const b = $('filmPlay'); if (b) b.classList.remove('on');
+}
 function fmText(html, cls) { const t = $('filmT'); t.className = cls || ''; t.innerHTML = html; void t.offsetWidth; t.classList.add('on'); }
 // plays FILM[key] to its end (or until the scene is skipped); call it inside a running scene
 async function film(key) {
@@ -4486,11 +4527,25 @@ async function film(key) {
   FM.off = FM.off || document.createElement('canvas'); if (!FM.mask) { FM.mask = document.createElement('canvas'); FM.mask.width = FM_MW; FM.mask.height = FM_MH; }
   root.classList.add('on'); document.body.classList.add('filming'); FM.on = true; fmSize();
   FM.cx.fillStyle = '#060504'; FM.cx.fillRect(0, 0, FM.cv.width, FM.cv.height);
-  music(F.mus || 'scroll');
+  music(F.vid ? 'hush' : F.mus || 'scroll');
   fmText('<small>' + F.ch + '</small><b>' + F.title + '</b>', 'title');
-  const t0 = performance.now(); await Promise.race([fmLoad(F), new Promise(r => setTimeout(r, 9000))]);
+  let vurl = ''; const pre = F.vid ? fmVidFetch(F).then(u => { vurl = u; }) : fmLoad(F);
+  const t0 = performance.now(); await Promise.race([pre, new Promise(r => setTimeout(r, 9000))]);
   await new Promise(r => setTimeout(r, Math.max(0, 2600 - (performance.now() - t0))));
   $('filmT').classList.remove('on');
+  if (F.vid) {
+    if (!CS.skip) { await new Promise(r => setTimeout(r, 700)); }
+    const ran = CS.skip ? false : await fmVideo(F, vurl || 'art/' + F.vid + '.mp4');
+    if (ran && !CS.skip && F.verse) {   // the couplet, over the game's own film tune
+      $('film').classList.remove('play'); music(F.mus || 'scroll');
+      await new Promise(r => setTimeout(r, 900));
+      if (!CS.skip) { fmText(F.verse.map((v, n) => '<span style="--n:' + n + '">' + v + '</span>').join(''), 'verse'); sfx('motif'); }
+      const t1 = performance.now(); await new Promise(r => { const iv = setInterval(() => { if (CS.skip || !FM.on || performance.now() - t1 > 7200) { clearInterval(iv); r(); } }, 100); });
+    }
+    $('filmT').classList.remove('on');
+    if (!CS.skip) { root.classList.add('bye'); await new Promise(r => setTimeout(r, 900)); }
+    filmOff(); return;
+  }
   // timeline: shot i starts at st[i]; it bleeds in over FM_TR while the one before keeps moving underneath
   const st = []; let T = 0; for (const s of F.shots) { st.push(T); T += s.d || FM_SHOT; }
   const END = T + 1.2, seeds = F.shots.map((s, i) => [.2 + .6 * ((i * 37 % 10) / 10), .25 + .5 * ((i * 53 % 10) / 10)]);
@@ -4540,6 +4595,7 @@ async function film(key) {
 }
 function filmOff() {
   FM.on = false; cancelAnimationFrame(FM.raf); clearInterval(FM.timer); FM.parts = [];
+  fmVidOff();
   const root = $('film'); if (root) { root.classList.remove('on'); root.classList.remove('bye'); } document.body.classList.remove('filming');
   const t = $('filmT'); if (t) { t.className = ''; t.textContent = ''; }
 }
