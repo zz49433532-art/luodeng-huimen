@@ -2189,7 +2189,7 @@ function popHtml() {
     '<b>夜里</b><span>' + KEY('W') + KEY('A') + KEY('S') + KEY('D') + ' 或方向键走动，武器自己出手</span><b></b><span>' + KEY('P') + ' 暂停，' + KEY('F') + ' 全屏，升级时按 ' + KEY('1') + KEY('2') + KEY('3') + ' 选</span>' +
     '<b>手机</b><span>白天点人和东西；夜里按住屏幕拖着走。横过来屋子更大</span><b>对话</b><span>点一下或按空格：先把这句显示完，再到下一句</span></div>' +
     '<div class="prev"><b>分镜</b><span>开场和四个结局的漫画。正式的结局在七月十五那一夜</span><div class="acts">' + [['open', '开场'], ['end1', '《落灯》'], ['end2', '《长明》'], ['end3', '《封门》'], ['end4', '《换灯》']].map(([k, t]) => '<button class="sbtn" data-act="comic" data-id="' + k + '">' + t + '</button>').join('') + '</div></div>' +
-    '<div class="prev"><b>章末故事</b><span>每章打完头目后放的水墨小故事，画好一章放一章</span><div class="acts">' + Object.keys(FILM).filter(k => FILM[k].ready).map(k => '<button class="sbtn" data-act="film" data-id="' + k + '">《' + FILM[k].title + '》</button>').join('') + '</div></div>';
+    (Object.keys(FILM).some(k => FILM[k].ready) ? '<div class="prev"><b>章末故事</b><span>每章打完头目后放的水墨小故事</span><div class="acts">' + Object.keys(FILM).filter(k => FILM[k].ready).map(k => '<button class="sbtn" data-act="film" data-id="' + k + '">《' + FILM[k].title + '》</button>').join('') + '</div></div>' : '');
   if (k === 'book') return bookHtml();
   if (k === 'cust') {
     const c = SAVE.cust[POP.i], ok = canDeliver(c);
@@ -4339,7 +4339,7 @@ const FILM = {
     { im: 'f1e', a: [.5, .5, 1.02], b: [.5, .62, 1.2], fx: 'lamp mist', d: 6 },
     { im: 'f1f', a: [.62, .5, 1.18], b: [.46, .5, 1.04], fx: 'ash' },
     { im: 'f1g', a: [.4, .58, 1.2], b: [.56, .46, 1.02], fx: 'ember lamp', d: 8 }] },
-  f2: { ready: 1, ch: '第二章 · 河灯', title: '两文钱', verse: ['收钱只渡来时路', '留得两文等归人'], mus: 'scroll', shots: [
+  f2: { ch: '第二章 · 河灯', title: '两文钱', verse: ['收钱只渡来时路', '留得两文等归人'], mus: 'scroll', shots: [
     { im: 'f2a', a: [.5, .44, 1.06], b: [.5, .68, 1.36], fx: 'dust' },
     { im: 'f2b', a: [.3, .36, 1.5], b: [.62, .5, 1.1], fx: 'mist', glow: [[.415, .49, .2]], d: 7.5 },
     { im: 'f2c', a: [.44, .6, 1.34], b: [.5, .5, 1.06], fx: 'mist', glow: [[.525, .83, .06]], d: 7 },
