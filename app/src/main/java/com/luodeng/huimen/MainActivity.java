@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Display;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -73,6 +74,7 @@ public class MainActivity extends Activity implements Updater.Listener {
         web.addJavascriptInterface(new Bridge(), "LuodengApp");
         setContentView(web);
         hideBars();
+        wantFps(90);
 
         if (state != null) web.restoreState(state);
         else web.loadUrl(HOME);
@@ -132,6 +134,32 @@ public class MainActivity extends Activity implements Updater.Listener {
         }
     }
 
+    /**
+     * Ask the phone for a screen mode at least this fast, at the resolution it has now, or the
+     * fastest one there is. Many phones hold an app at 60 unless it asks. The game's 帧数上限
+     * setting calls this through window.LuodengApp.fps.
+     */
+    @SuppressWarnings("deprecation")
+    private void wantFps(int fps) {
+        if (Build.VERSION.SDK_INT < 23) return;
+        try {
+            Display d = getWindowManager().getDefaultDisplay();
+            Display.Mode cur = d.getMode(), best = null;
+            for (Display.Mode m : d.getSupportedModes()) {
+                if (m.getPhysicalWidth() != cur.getPhysicalWidth() || m.getPhysicalHeight() != cur.getPhysicalHeight()) continue;
+                if (best == null) { best = m; continue; }
+                float r = m.getRefreshRate(), b = best.getRefreshRate();
+                boolean okR = r >= fps - 1, okB = b >= fps - 1;
+                // the slowest mode that is fast enough; if none is, the fastest
+                if (okR && okB ? r < b : okR || (!okB && r > b)) best = m;
+            }
+            if (best == null) return;
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.preferredDisplayModeId = best.getModeId();
+            getWindow().setAttributes(lp);
+        } catch (Exception ignored) { }
+    }
+
     private void reloadGame() {
         updater.clearReady();
         web.loadUrl(HOME);
@@ -155,6 +183,12 @@ public class MainActivity extends Activity implements Updater.Listener {
             } catch (Exception e) {
                 return "{}";
             }
+        }
+
+        @JavascriptInterface
+        public void fps(int n) {
+            final int want = n <= 60 ? 60 : n >= 120 ? 120 : 90;
+            runOnUiThread(() -> wantFps(want));
         }
 
         @JavascriptInterface

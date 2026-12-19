@@ -376,6 +376,17 @@ img.sm{image-rendering:auto!important}
 body.filming #cutTip,body.filming #fps,body.filming #caption{display:none}
 body.filming .cornbtn,body.filming #helpBtn{display:none}
 @media (orientation:portrait){#filmC{inset:auto;left:0;top:50%;width:100%;height:auto;aspect-ratio:4/3;transform:translateY(-50%);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 9%,#000 91%,transparent)}#filmT.verse span{font-size:clamp(22px,3.6vh,40px)}}
+
+/* v17: 帧数上限 and 清晰度 are drop-down lists beside the frame counter switch */
+.ssel{display:inline-flex;align-items:center;gap:6px;font-family:var(--ui);font-size:13px;color:#f6e7c8;white-space:nowrap}
+.ssel select{font-family:var(--ui);font-size:13px;color:#f6e7c8;background:#3a2a1a;border:1px solid var(--gold);border-radius:0;padding:4px 6px;cursor:pointer;min-width:58px;color-scheme:dark}
+.ssel select:hover{background:#57401f}
+.ssel select:focus-visible{outline:2px solid var(--soul);outline-offset:2px}
+.ssel option{background:#241a10;color:#f6e7c8}
+.setrow{align-items:center;gap:8px 12px}
+.sethint{margin-top:8px;font-size:12px;color:var(--dim);min-height:1.2em}
+.prev.set i[data-hz]{font-style:normal}
+#pop .prev.set .ssel{flex:none}
 </style>
 </head>
 <body>
@@ -447,7 +458,8 @@ body.filming .cornbtn,body.filming #helpBtn{display:none}
       <h2>歇一口气</h2>
       <div class="hint">夜还长</div>
       <button class="btn" id="resumeBtn">继续守夜</button>
-      <div class="setrow"><button class="sbtn" data-act="fps"></button><button class="sbtn" data-act="qmode"></button></div>
+      <div class="setrow"></div>
+      <div class="sethint" data-hz></div>
     </div>
   </div>
 
@@ -483,7 +495,7 @@ const dark = document.createElement('canvas'), dctx = dark.getContext('2d');
 const PI = Math.PI, TAU = PI * 2;
 let VW = 320, VH = 200, SC = 3;
 
-let SCENE = 'night', DPR = 1, RS = 3, QCAP = qStart();   // RS = canvas pixels per game unit (SC is CSS pixels per game unit)
+let SCENE = 'night', DPR = 1, RS = 3, QCAP = qStart(), QPIX = qPix(qRead().lv);   // RS = canvas pixels per game unit (SC is CSS pixels per game unit)
 function shopArea() { return { w: innerWidth, h: innerHeight }; }
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -492,7 +504,7 @@ function resize() {
   VW = Math.ceil(w / SC); VH = Math.ceil(h / SC);
   // the canvas is full resolution; everything is drawn in game units through this scale, so painted art stays sharp
   // draw at the screen's real pixels (Windows scaling, phones), capped so very large screens stay smooth
-  DPR = Math.min(QCAP, window.devicePixelRatio || 1); if (w * h * DPR * DPR > 5e6) DPR = Math.max(1, Math.sqrt(5e6 / (w * h)));
+  DPR = QCAP; if (w * h * DPR * DPR > QPIX) DPR = Math.max(Math.min(1, QCAP), Math.sqrt(QPIX / (w * h)));
   RS = SC * DPR;
   cv.width = Math.ceil(VW * RS); cv.height = Math.ceil(VH * RS);
   cv.style.width = cv.width / DPR + 'px'; cv.style.height = cv.height / DPR + 'px';
@@ -1259,7 +1271,7 @@ function addEnemy(g, type, x, y) {
   const T = ETYPE[type];
   const hs = (type === 'boss' ? 1 : 1 + g.t / BAL.hpT) * (1 + BAL.dayHp * Math.min(g.day - 1, 10));
   g.enemies.push({ type, T, x, y, hp: T.hp * hs, maxhp: T.hp * hs, r: T.r, kx: 0, ky: 0, flash: 0,
-    seed: Math.random() * 10, hop: Math.random() * .85, z: 0, face: 1, dead: false, spr: type === 'boss' && g.bride ? 'bride' : null });
+    seed: Math.random() * 10, hop: Math.random() * .85, z: 0, face: 1, dead: false, spr: type === 'boss' ? (g.bride ? 'bride' : 'ligui') : null });
 }
 function spawnOne(g) {
   const s = g.stage, r = Math.random();
@@ -1605,7 +1617,7 @@ function render() {
       const sp = SPR[e.spr || e.T.sp], P = painted(e.spr || e.T.sp);
       let yy = sy - e.z;
       if (P) {
-        if (e.type === 'ghost' || e.spr === 'bride' || e.T.float) { yy += Math.sin(now * 3 + e.seed) * 1.5 - 2; ctx.globalAlpha = .9; }
+        if (e.type === 'ghost' || e.spr === 'bride' || e.spr === 'ligui' || e.T.float) { yy += Math.sin(now * 3 + e.seed) * 1.5 - 2; ctx.globalAlpha = e.spr === 'ligui' ? .96 : .9; }
         else { const S = pk('shadow'); ctx.imageSmoothingEnabled = true; ctx.drawImage(S.c, sx - P.w * .42, sy - 2.5, P.w * .84, 5); }
         drawPainted(P, sx, yy + 1, e.face < 0, e.flash > 0, e.type === 'paper' ? Math.sin(now * 9 + e.seed) * .12 : 0);
         ctx.globalAlpha = 1;
@@ -1857,10 +1869,12 @@ let PORT = null;
 
 /* ---------- painted scene art (art/<key>_s.webp, walk sheet, props, backgrounds) ---------- */
 const PS = {}, BG = {};
-const PS_KEYS = ['aj', 'master', 'young', 'zhou', 'li', 'wang', 'zhu', 'huo', 'tu', 'shu', 'mi', 'xiu', 'bearer', 'kid', 'bride', 'ghost', 'paper', 'jiang', 'sedan', 'ma'];
-const PS_H = { kid: 25, paper: 19, ma: 23, sedan: 44, bride: 41, wang: 30, ghost: 31, jiang: 35, tomb1: 20, tomb2: 20, tomb3: 19, tree: 62, grass: 15, banner: 34, lamp: 24, gate: 62 };
-const PS_LEFT = { wang: 1 };            // paintings that look to the left; all others look to the right
-const PS_SP = { sedan: 'sedan', sedanE: 'sedan', ma: 'ma', kid: 'kid', kidS: 'kid', ghost: 'ghost', paper: 'paper', jiang: 'jiang', bride: 'bride' };
+const PS_KEYS = ['aj', 'master', 'young', 'zhou', 'li', 'wang', 'zhu', 'huo', 'tu', 'shu', 'mi', 'xiu', 'bearer', 'kid', 'bride', 'ghost', 'paper', 'jiang', 'sedan', 'ma', 'lima', 'mafree', 'kidma', 'ligui'];
+const PS_H = { lima: 34, mafree: 38, kidma: 38, ligui: 46, kid: 25, paper: 19, ma: 23, sedan: 44, bride: 41, wang: 30, ghost: 31, jiang: 35, tomb1: 20, tomb2: 20, tomb3: 19, tree: 62, grass: 15, banner: 34, lamp: 24, gate: 62 };
+const PS_LEFT = { wang: 1, lima: 1, mafree: 1, kidma: 1 };            // paintings that look to the left; all others look to the right
+const PS_SP = { mafree: 'mafree', kidma: 'kidma', ligui: 'ligui', sedan: 'sedan', sedanE: 'sedan', ma: 'ma', kid: 'kid', kidS: 'kid', ghost: 'ghost', paper: 'paper', jiang: 'jiang', bride: 'bride' };
+// a painting of the person already holding the thing: 李嫂 with the paper horse tucked under her arm
+const CARRY_AS = { li: { ma: 'lima' } };
 const PROPS = ['tomb1', 'tomb2', 'tomb3', 'tree', 'grass', 'banner', 'lamp', 'gate'];
 const WALK = { cw: 362, ch: 506, ax: 177, k: 34 / 500, im: null, sc: 0 };
 function loadPainted() {
@@ -1899,10 +1913,10 @@ function flashOf(s) {
 const WARM = [];
 function warmScene() {
   WARM.length = 0;
-  const first = SCENE === 'shop' ? ['aj', 'zhou'] : ['aj', 'ghost', 'paper', 'gate', 'tomb1', 'tomb2', 'tomb3', 'grass', 'tree', 'banner', 'lamp', 'jiang', 'kid', 'bride', 'sedan', 'bearer', 'zhou'];
+  const first = SCENE === 'shop' ? ['aj', 'zhou'] : ['aj', 'ghost', 'paper', 'gate', 'tomb1', 'tomb2', 'tomb3', 'grass', 'tree', 'banner', 'lamp', 'jiang', 'kid', 'bride', 'sedan', 'bearer', 'zhou', 'ligui', 'mafree', 'kidma'];
   for (const k of first) WARM.push(k);
   if (SCENE !== 'shop' && typeof warmV14 === 'function') warmV14();
-  if (SCENE === 'shop') for (const k of PS_KEYS) if (WARM.indexOf(k) < 0 && ['ghost', 'paper', 'jiang', 'bride', 'sedan', 'bearer', 'kid', 'young'].indexOf(k) < 0) WARM.push(k);
+  if (SCENE === 'shop') for (const k of PS_KEYS) if (WARM.indexOf(k) < 0 && ['ghost', 'paper', 'jiang', 'bride', 'sedan', 'bearer', 'kid', 'young', 'ligui', 'mafree', 'kidma'].indexOf(k) < 0) WARM.push(k);
 }
 // The browser only does the real work of a freshly made canvas when it is first drawn somewhere, so each one is touched once here
 // (a speck in the corner, painted over by the frame that follows).
@@ -1914,7 +1928,7 @@ function warmStep() {
     const k = WARM[0]; if (!PS[k]) { if (PS_KEYS.indexOf(k) < 0 && PROPS.indexOf(k) < 0 && V14_CHARS.indexOf(k) < 0 && V14_PROPS.indexOf(k) < 0) WARM.shift(); return; }
     WARM.shift(); if (PS[k].sc === RS) continue;
     touch(painted(k).c); n++;
-    if (SCENE !== 'shop' && (k === 'ghost' || k === 'paper' || k === 'jiang' || k === 'bride' || V14_FLASH.indexOf(k) >= 0)) touch(flashOf(PS[k]));
+    if (SCENE !== 'shop' && (k === 'ghost' || k === 'paper' || k === 'jiang' || k === 'bride' || k === 'ligui' || V14_FLASH.indexOf(k) >= 0)) touch(flashOf(PS[k]));
   }
 }
 // the shop painting, resampled once to the size it is shown at (drawing 2400 px down to the window every frame is wasted work)
@@ -2068,18 +2082,23 @@ function glowSpr(sp, x, y, flip) {
 }
 function drawActor(a, sx, sy, now) {
   const C = a.key ? CH[a.key] : null, flt = C ? C.float : a.bob;
-  const pk = a.key || PS_SP[a.sp], P = painted(pk);
+  let pk = a.key || PS_SP[a.sp];
+  const held = a.carry && CARRY_AS[pk] && PS[CARRY_AS[pk][a.carry]] ? CARRY_AS[pk][a.carry] : null; if (held) pk = held;
+  const P = painted(pk);
   let yy = sy - (a.z || 0);
   if (flt) yy += Math.sin(now * 3 + (a.seed || 0)) * 1.5 - 3;
   if (a.alpha < 1) ctx.globalAlpha = Math.max(0, a.alpha);
   if (P) {
-    if (!(C && C.float) && pk !== 'kid') { ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(sx, sy, P.w * .36, 2.4, 0, 0, TAU); ctx.fill(); }
+    if (!(C && C.float) && pk !== 'kid' && pk !== 'mafree' && pk !== 'kidma') { ctx.fillStyle = 'rgba(0,0,0,.32)'; ctx.beginPath(); ctx.ellipse(sx, sy, P.w * .36, 2.4, 0, 0, TAU); ctx.fill(); }
     const st = a.moving ? Math.sin((a.walk || 0) * PI) : 0;
     a._flip = (a.face < 0) !== !!PS_LEFT[pk];
     if (!(pk === 'aj' && a.moving && drawWalk(a, sx, yy + 1))) drawPainted(P, sx, yy + 1 - Math.abs(st) * 1.2, a._flip, false, flt ? 0 : st * .05);
     a._lx = a.x; a._ly = a.y;
     let h = P.h;
-    if (a.carry) { const c = painted(PS_SP[a.carry]); if (c) { drawPainted(c, sx, yy - P.h + 3, a.face < 0, false, 0); h += c.h - 3; } else { const q = SPR[a.carry]; spr(q, sx, yy - P.h - 1, a.face < 0, false); h += q.h + 1; } }
+    if (a.carry && !held) {   // a small thing is held out in front of the chest, not balanced on the head
+      const c = painted(PS_SP[a.carry]), hx = sx + (a.face < 0 ? -1 : 1) * P.w * .34, hy = yy - P.h * .4;
+      if (c) drawPainted(c, hx, hy + c.h * .5, a.face < 0, false, 0); else spr(SPR[a.carry], hx, hy, a.face < 0, false);
+    }
     ctx.globalAlpha = 1;
     a._sx = sx; a._yy = yy; a._h = h; a._f = P;
     return;
@@ -2196,7 +2215,7 @@ const wanted = id => (SAVE.cust || []).reduce((n, c) => n + (c.done ? 0 : c.want
 const lackHtml = c => Object.keys(c.want).filter(k => SAVE.goods[k] < c.want[k]).map(k => GOODS[k].name + ' ×' + (c.want[k] - SAVE.goods[k])).join('、');
 function popHtml() {
   const k = POP.kind, go = (spot, txt, pri) => '<button class="sbtn' + (pri ? ' pri' : '') + '" data-act="goto" data-id="' + spot + '">' + (pri ? KEY('F') : '') + txt + '</button>';
-  if (k === 'help') return '<div class="prev set top"><b>画面</b>' + setBtnsHtml() + '<span>卡的话把画质换成“流畅”。右下角是每秒帧数</span></div><div class="prev set top"><b>曲子</b>' + dayTuneHtml() + '<span>白天铺子里放哪一首</span></div><div class="helpgrid"><b>白天</b><span>' + KEY('W') + KEY('A') + KEY('S') + KEY('D') + ' 或方向键走动，也可以直接点地板</span><b></b><span>走到客人、案台、货架、墙上的灯、门的旁边，按 ' + KEY('F') + ' 或点一下</span><b></b><span>单子打开后：' + KEY('F') + ' 是红色按钮，' + KEY('1') + '–' + KEY('4') + ' 选第几行，' + KEY('Esc') + ' 关上</span>' +
+  if (k === 'help') return '<div class="prev set top"><b>画面</b>' + setBtnsHtml() + '<span>卡的话把清晰度调低。右下角是实际帧数。<i data-hz>' + hzHint() + '</i></span></div><div class="prev set top"><b>曲子</b>' + dayTuneHtml() + '<span>白天铺子里放哪一首</span></div><div class="helpgrid"><b>白天</b><span>' + KEY('W') + KEY('A') + KEY('S') + KEY('D') + ' 或方向键走动，也可以直接点地板</span><b></b><span>走到客人、案台、货架、墙上的灯、门的旁边，按 ' + KEY('F') + ' 或点一下</span><b></b><span>单子打开后：' + KEY('F') + ' 是红色按钮，' + KEY('1') + '–' + KEY('4') + ' 选第几行，' + KEY('Esc') + ' 关上</span>' +
     '<b>夜里</b><span>' + KEY('W') + KEY('A') + KEY('S') + KEY('D') + ' 或方向键走动，武器自己出手</span><b></b><span>' + KEY('P') + ' 暂停，' + KEY('F') + ' 全屏，升级时按 ' + KEY('1') + KEY('2') + KEY('3') + ' 选</span>' +
     '<b>手机</b><span>白天点人和东西；夜里按住屏幕拖着走。横过来屋子更大</span><b>对话</b><span>点一下或按空格：先把这句显示完，再到下一句</span></div>' +
     '<div class="prev"><b>分镜</b><span>开场和四个结局的漫画。正式的结局在七月十五那一夜</span><div class="acts">' + [['open', '开场'], ['end1', '《落灯》'], ['end2', '《长明》'], ['end3', '《封门》'], ['end4', '《换灯》']].map(([k, t]) => '<button class="sbtn" data-act="comic" data-id="' + k + '">' + t + '</button>').join('') + '</div></div>' +
@@ -2262,7 +2281,7 @@ function renderPop() {
   if (POP.kind === 'cust') { const c = SAVE.cust && SAVE.cust[POP.i]; if (!c || c.done || !custA[POP.i]) return closePop(); }
   const act = document.activeElement, key = act && act.closest && act.closest('#pop') && act.dataset.act ? '[data-act="' + act.dataset.act + '"]' + (act.dataset.id ? '[data-id="' + act.dataset.id + '"]' : '') : '';
   const c = POP.kind === 'cust' ? SAVE.cust[POP.i] : null;
-  $('popTitle').innerHTML = c ? c.who + (c.story ? '<em>要紧</em>' : '') : POP.kind === 'help' ? '怎么玩' : POP.kind === 'book' ? '聘礼账本' : SPOT[POP.kind].name;
+  $('popTitle').innerHTML = c ? c.who + (c.story ? '<em>要紧</em>' : '') : POP.kind === 'help' ? '设置 · 怎么玩' : POP.kind === 'book' ? '聘礼账本' : SPOT[POP.kind].name;
   $('popBody').innerHTML = popHtml(); placePop();
   if (key) { const b = $('popBody').querySelector(key); (b && !b.disabled ? b : $('pop')).focus(); }
 }
@@ -2916,12 +2935,16 @@ async function xiaomanScene(g) {
     p.face = side; pan((p.x + n.x) / 2, (p.y + n.y) / 2 - 8, .6);
     music('lamentSoft'); await emote(k, 'tear', 1.2);
     if (SAVE.flags.horse) {
-      const h = actor(null, n.x + side * 160, n.y - 24, { sp: 'ma', glow: 18, face: -side, trail: true });
-      await walk(h, n.x + side * 18, n.y + 2, 130);
+      // on the other side the burnt paper horse is a real one, big enough to carry him
+      const h = actor(null, n.x + side * 170, n.y - 24, { sp: 'mafree', glow: 20, face: -side, trail: true });
+      await walk(h, n.x + side * 30, n.y + 3, 130);
       hop(k, 80); await emote(k, '!', .8);
       await say(k, '马！是娘烧给我的！');
-      k.ride = h; k.rz = 10;
-      for (let i = 1; i <= 8; i++) { const a = i / 8 * TAU; await walk(h, n.x + side * (18 + 16 * (1 - Math.cos(a))), n.y + 2 + Math.sin(a) * 16, 110); }
+      // he climbs into the saddle: from here the horse is the painting with him on its back, and the boy himself is only the voice above it
+      await walk(k, h.x - side * 6, h.y - 1, 70); hop(k, 110); await csWait(.22);
+      part(g, h.x, h.y - 16, '#9fdcff', 12, 34, .5);
+      h.sp = 'kidma'; k.alpha = 0; k.ride = h; k.rz = 13;
+      for (let i = 1; i <= 10; i++) { const a = i / 10 * TAU; await walk(h, n.x + side * (30 + 26 * (1 - Math.cos(a))), n.y + 3 + Math.sin(a) * 22, 105); }
       emote(k, '♪', 1.2); await csWait(.7);
       await say(p, '那晚提灯的老人……你见过吗？');
       await emote(k, '!', .7);
@@ -2934,7 +2957,7 @@ async function xiaomanScene(g) {
       sg.drop(); dropActor(m);
       await pan((p.x + n.x) / 2, (p.y + n.y) / 2 - 8, .8);
       await say(k, '我骑马找娘去啦！');
-      await walk(h, n.x - side * 190, n.y - 40, 150);
+      await walk(h, n.x - side * 200, n.y - 40, 150);
       dropActor(k); dropActor(h);
       SAVE.flags.xiaoman = true; persist();
       for (let i = 0; i < 10; i++) dropGem(g, n.x + Math.random() * 30 - 15, n.y + Math.random() * 30 - 15, 3);
@@ -3691,41 +3714,83 @@ function wayMarks(g, now) {
   if (g.goal && (!g.goal.done || g.goal.kind === 'esc')) wayMark(g.goal.x, g.goal.y, 'Goal', now, false, g.goal.name);
 }
 
-/* frame counter and picture quality: both can be switched in the 怎么玩 slip and on the pause screen.
-   自动 lowers the drawing resolution by itself when frames run slow and remembers it for three days; 流畅 starts low and drops the
-   soft glow and half the sparks; 清晰 never lowers. */
-function qStart() {   // called while the page is still setting up: reads storage itself
-  let m = 'auto', q = 2;
-  try { m = localStorage.getItem('luodeng-qmode') || 'auto'; if (m === 'auto') { const o = JSON.parse(localStorage.getItem('luodeng-q') || 'null'); if (o && Date.now() - o.t < 3 * 864e5 && o.q >= 1 && o.q < 2) q = o.q; } } catch (e) {}
-  return m === 'fast' ? 1.25 : q;
+/* frame counter, frame cap and sharpness: on the pause screen and in the shop's ? slip.
+   帧数上限 60 / 90 / 120 and 清晰度 低 / 中 / 高 are drop-down lists; both start in the middle.
+   A screen never shows more frames than its own refresh rate, so the hint beside the lists says what this screen does.
+   清晰度 is how many canvas pixels are drawn per screen pixel (高 draws more than the screen has and lets the browser smooth it down).
+   If the player never picked a level and frames run slow, the game steps down to 低 by itself and remembers that for three days. */
+function qRead() {   // called while the page is still setting up: reads storage itself and uses nothing declared later
+  let lv = 'mid', user = false;
+  try {
+    const v = localStorage.getItem('luodeng-qlv'), old = localStorage.getItem('luodeng-qmode');
+    if (v === 'low' || v === 'mid' || v === 'high') { lv = v; user = true; }
+    else if (old === 'fast') { lv = 'low'; user = true; } else if (old === 'sharp') { lv = 'high'; user = true; }
+    else { const o = JSON.parse(localStorage.getItem('luodeng-qauto') || 'null'); if (o && Date.now() - o.t < 3 * 864e5) lv = 'low'; }
+  } catch (e) {}
+  return { lv, user };
 }
-let FPS_ON = true, QMODE = 'auto', LOWFX = false;
-try { FPS_ON = localStorage.getItem('luodeng-fps') !== '0'; QMODE = localStorage.getItem('luodeng-qmode') || 'auto'; if (!/^(auto|fast|sharp)$/.test(QMODE)) QMODE = 'auto'; } catch (e) {}
-LOWFX = QMODE === 'fast';
-const QNAME = { auto: '自动', fast: '流畅', sharp: '清晰' };
+function qCapOf(lv) { const mid = Math.min(window.devicePixelRatio || 1, 1.5); return lv === 'low' ? Math.max(.75, Math.round(mid * .67 * 4) / 4) : lv === 'high' ? Math.min(2, mid * 1.5) : mid; }
+function qPix(lv) { return lv === 'low' ? 3.2e6 : lv === 'high' ? 9e6 : 5e6; }   // canvas pixel ceiling, so very large screens stay smooth
+function qStart() { return qCapOf(qRead().lv); }
+let FPS_ON = true, QLVL = 'mid', QUSER = false, LOWFX = false, FCAP = 90, HZ = 0;
+try { FPS_ON = localStorage.getItem('luodeng-fps') !== '0'; const c = +localStorage.getItem('luodeng-fcap'); if (c === 60 || c === 90 || c === 120) FCAP = c; } catch (e) {}
+{ const q = qRead(); QLVL = q.lv; QUSER = q.user; }
+LOWFX = QLVL === 'low';
+const QNAME = { low: '低', mid: '中', high: '高' };
 const FPSM = { n: 0, t0: 0, v: 0, js: 0 };
 function fpsTick(ts, js) {
   if (!FPS_ON) return;
   if (!FPSM.t0) FPSM.t0 = ts; FPSM.n++; FPSM.js += js;
   if (ts - FPSM.t0 >= 500) {
     FPSM.v = Math.round(FPSM.n * 1000 / (ts - FPSM.t0));
-    $('fps').textContent = FPSM.v + ' 帧 · ' + (FPSM.js / FPSM.n).toFixed(1) + ' 毫秒 · 清晰度 ' + (+DPR.toFixed(2)) + (LOWFX ? ' 省' : '');
+    $('fps').textContent = FPSM.v + ' 帧 · ' + (FPSM.js / FPSM.n).toFixed(1) + ' 毫秒 · 清晰度 ' + QNAME[QLVL] + ' ×' + (+DPR.toFixed(2));
     FPSM.n = 0; FPSM.js = 0; FPSM.t0 = ts;
   }
 }
-function setBtns() {
-  for (const b of document.querySelectorAll('[data-act="fps"]')) b.textContent = '帧数显示：' + (FPS_ON ? '开' : '关');
-  for (const b of document.querySelectorAll('[data-act="qmode"]')) b.textContent = '画质：' + QNAME[QMODE];
+// how often this screen refreshes: the shortest steady gap between animation frames, snapped to the usual rates
+const HZM = { last: 0, a: [] };
+function hzTick(ts) {
+  const d = ts - HZM.last; HZM.last = ts;
+  if (!(d > 2 && d < 60)) return;
+  HZM.a.push(d); if (HZM.a.length < 40) return;
+  HZM.a.sort((x, y) => x - y); const raw = 1000 / HZM.a[12]; HZM.a = [];
+  let best = 60; for (const r of [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240]) if (Math.abs(r - raw) < Math.abs(best - raw)) best = r;
+  if (best > HZ) { HZ = best; setBtns(); }
 }
+const hzHint = () => HZ ? '这块屏幕每秒刷新 ' + HZ + ' 次，帧数最高到 ' + Math.min(HZ, FCAP) : '帧数超不过屏幕自己的刷新率';
+const optHtml = (list, cur) => list.map(o => '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>').join('');
+const setBtnsHtml = () => '<button class="sbtn" data-act="fps">帧数显示：' + (FPS_ON ? '开' : '关') + '</button>' +
+  '<label class="ssel">帧数上限<select data-set="fcap">' + optHtml([[60, '60'], [90, '90'], [120, '120']], FCAP) + '</select></label>' +
+  '<label class="ssel">清晰度<select data-set="qlv">' + optHtml([['low', '低'], ['mid', '中'], ['high', '高']], QLVL) + '</select></label>';
+function setBtns() {
+  for (const r of document.querySelectorAll('.setrow')) if (!r.firstChild) r.innerHTML = setBtnsHtml();
+  for (const b of document.querySelectorAll('[data-act="fps"]')) b.textContent = '帧数显示：' + (FPS_ON ? '开' : '关');
+  for (const b of document.querySelectorAll('select[data-set="fcap"]')) b.value = FCAP;
+  for (const b of document.querySelectorAll('select[data-set="qlv"]')) b.value = QLVL;
+  for (const b of document.querySelectorAll('[data-hz]')) b.textContent = hzHint();
+}
+function appFps() { try { if (window.LuodengApp && LuodengApp.fps) LuodengApp.fps(FCAP); } catch (e) {} }   // the Android app asks the phone for a screen mode that fast
 function setFps(on) { FPS_ON = on; try { localStorage.setItem('luodeng-fps', on ? '1' : '0'); } catch (e) {} FPSM.t0 = 0; FPSM.n = 0; FPSM.js = 0; if (!on) $('fps').textContent = ''; setBtns(); }
-function setQ(m) {
-  QMODE = m; LOWFX = m === 'fast'; QCAP = m === 'fast' ? 1.25 : 2;
-  try { localStorage.setItem('luodeng-qmode', m); localStorage.removeItem('luodeng-q'); } catch (e) {}
+function setCap(n) {
+  FCAP = n === 60 || n === 120 ? n : 90; FNEXT = 0;
+  try { localStorage.setItem('luodeng-fcap', FCAP); } catch (e) {}
+  appFps(); setBtns();
+}
+function setQ(lv, auto) {
+  QLVL = lv === 'low' || lv === 'high' ? lv : 'mid'; LOWFX = QLVL === 'low'; QCAP = qCapOf(QLVL); QPIX = qPix(QLVL);
+  try {
+    localStorage.removeItem('luodeng-qmode'); localStorage.removeItem('luodeng-q');
+    if (auto) localStorage.setItem('luodeng-qauto', JSON.stringify({ t: Date.now() }));
+    else { QUSER = true; localStorage.setItem('luodeng-qlv', QLVL); localStorage.removeItem('luodeng-qauto'); }
+  } catch (e) { if (!auto) QUSER = true; }
   QBAD = 0; QN = QSUM = 0; QHOLD = 90; resize(); setBtns();
 }
-const nextQ = () => setQ(QMODE === 'auto' ? 'fast' : QMODE === 'fast' ? 'sharp' : 'auto');
-const setBtnsHtml = () => '<button class="sbtn" data-act="fps">帧数显示：' + (FPS_ON ? '开' : '关') + '</button><button class="sbtn" data-act="qmode">画质：' + QNAME[QMODE] + '</button>';
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-act="fps"],[data-act="qmode"]'); if (!b) return; e.stopPropagation(); if (b.dataset.act === 'fps') setFps(!FPS_ON); else nextQ(); }, true);
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-act="fps"],.ssel'); if (!b) return; e.stopPropagation(); if (b.dataset.act === 'fps') setFps(!FPS_ON); }, true);
+document.addEventListener('change', e => {
+  const b = e.target; if (!b || !b.dataset || !b.dataset.set) return;
+  if (b.dataset.set === 'fcap') setCap(+b.value); else if (b.dataset.set === 'qlv') setQ(b.value, false);
+  b.blur();
+}, true);
 /* ---------- v14: one night map with places, old landmarks and lantern roads ---------- */
 // The patrol always leaves from the 牌坊. Each chapter's place lies in its own direction, with its own ground, a big landmark and
 // its own clutter. A road of lit lantern poles runs from the 牌坊 to every place the story has opened, so nobody gets lost.
@@ -3749,6 +3814,7 @@ Object.assign(PS_H, { ni: 33, shao: 47, ya: 30, xiniang: 45, xi: 35, ban: 49, la
   pier: 40, boat: 34, reed: 36, pailou: 70, hdpile: 16, net: 36, loft: 118, frame: 30, screen: 36, pillar: 46, drum: 15, trunk: 18,
   stage: 104, bench: 13, gongs: 30, box: 19, flag: 72, crowd: 27, hall: 108, altar: 27, candle: 30, coffin: 22, fan: 62 });
 for (const k of V14_CHARS) { PS_SP[k] = k; if (!SPR[k]) SPR[k] = SPR.ghost; }
+SPR.ligui = SPR.boss;   // until its painting has loaded, the plain 厉鬼 is the old pixel one
 function loadV14Art() {
   const get = (src, done) => { const im = new Image(); im.onload = () => done(im); im.src = src; };
   for (const k of V14_CHARS) get('art/' + k + '_s.webp', im => { PS[k] = { im, sc: 0 }; });
@@ -4654,7 +4720,9 @@ const PHONE = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 if (PHONE) { const k = document.querySelector('#startScreen .keys'); if (k) k.innerHTML = '白天开铺扎纸，夜里提灯巡夜<br>白天：点客人和东西，阿烬会走过去<br>夜里：按住屏幕拖着走，武器自己出手<br>背篓满了或灯油见底，走回镇口牌坊下站一会儿就能回镇'; }
 function frame(ts) {
   if (!TESTCLOCK) requestAnimationFrame(frame);   // booked first: one bad frame must not freeze the game
-  if (PHONE && last && ts - last < 10) return;   // 120 Hz phones: draw every other refresh (60 a second), half the heat
+  hzTick(ts);
+  // 帧数上限: skip refreshes until the next frame is due, so a 120 Hz screen held to 90 draws three of every four
+  if (!TESTCLOCK && last) { if (ts < FNEXT - 1.5) return; FNEXT = Math.max(FNEXT + 1000 / FCAP, ts - 1000 / FCAP); }
   const raw = last ? ts - last : 0, t0 = performance.now();
   const dt = last ? Math.min(.05, raw / 1000) : 0; last = ts;
   warmStep(); autoQuality(raw);
@@ -4673,20 +4741,17 @@ function frame(ts) {
   draw();
   fpsTick(ts, performance.now() - t0);
 }
-// If this device cannot keep up at full sharpness (big screens on laptop graphics, phones), draw fewer pixels rather than stutter.
-// Steps down only, after two slow windows in a row (about a second and a half); never below one canvas pixel per screen pixel.
-// The step is remembered for three days, so the next launch does not stutter its way down again. At the floor, drop the soft glow.
-let QN = 0, QSUM = 0, QBAD = 0, QWORST = 0, QHOLD = 90;
+// If this device cannot keep up and the player never picked a 清晰度, drop to 低 (fewer pixels, no soft glow) rather than stutter:
+// after two slow windows in a row, about a second and a half. Remembered for three days. A level the player picked is left alone.
+let QN = 0, QSUM = 0, QBAD = 0, QHOLD = 90, FNEXT = 0;
 function autoQuality(ms) {
-  if (TESTCLOCK || QMODE === 'sharp' || !(ms > 0) || ms > 250 || document.hidden) { QN = QSUM = 0; return; }   // pauses and tab switches say nothing about speed
+  if (TESTCLOCK || QUSER || QLVL === 'low' || !(ms > 0) || ms > 250 || document.hidden) { QN = QSUM = 0; return; }   // pauses and tab switches say nothing about speed
   if (QHOLD > 0) { QHOLD--; return; }
   QSUM += ms; if (++QN < 45) return;
   const avg = QSUM / QN; QN = QSUM = 0;
-  if (avg <= 21) { QBAD = 0; QWORST = 0; return; }
-  QWORST = Math.max(QWORST, avg); if (++QBAD < 2) return;
-  const step = QWORST > 34 ? .5 : .25; QBAD = 0; QWORST = 0; QHOLD = 120;
-  if (DPR > 1) { QCAP = Math.max(1, Math.round((DPR - step) * 4) / 4); try { localStorage.setItem('luodeng-q', JSON.stringify({ q: QCAP, t: Date.now() })); } catch (e) {} resize(); }
-  else LOWFX = true;
+  if (avg <= 21) { QBAD = 0; return; }
+  if (++QBAD < 2) return;
+  setQ('low', true);
 }
 function draw() {
   if (SCENE === 'shop') renderRoom(); else render();
@@ -4698,7 +4763,7 @@ loadPainted();
 resize();
 G = newGame();
 refreshStart();
-setBtns();
+setBtns(); appFps();
 
 /* ---------- headless checks ---------- */
 const HASH = location.hash;
