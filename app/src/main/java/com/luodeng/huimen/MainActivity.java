@@ -10,6 +10,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -18,6 +19,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import androidx.webkit.WebViewAssetLoader;
+
+import org.json.JSONObject;
 
 /**
  * A full-screen WebView that plays the game from https://appassets.androidplatform.net/game/.
@@ -67,6 +70,7 @@ public class MainActivity extends Activity implements Updater.Listener {
                 return true;
             }
         });
+        web.addJavascriptInterface(new Bridge(), "LuodengApp");
         setContentView(web);
         hideBars();
 
@@ -74,7 +78,7 @@ public class MainActivity extends Activity implements Updater.Listener {
         else web.loadUrl(HOME);
 
         updater = new Updater(this, files, this);
-        updater.check();
+        updater.check(false);
     }
 
     @Override
@@ -100,6 +104,7 @@ public class MainActivity extends Activity implements Updater.Listener {
         super.onResume();
         web.onResume();
         hideBars();
+        if (updater != null) updater.checkQuietly();
     }
 
     @Override
@@ -127,29 +132,68 @@ public class MainActivity extends Activity implements Updater.Listener {
         }
     }
 
+    private void reloadGame() {
+        updater.clearReady();
+        web.loadUrl(HOME);
+    }
+
+    private void openLink(String url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
+    }
+
+    /** What the game page may call: window.LuodengApp.*. The page only sees our own game. */
+    private class Bridge {
+        @JavascriptInterface
+        public String info() {
+            try {
+                return new JSONObject()
+                        .put("game", files.currentVersion())
+                        .put("apk", BuildConfig.VERSION_CODE)
+                        .put("apkName", BuildConfig.VERSION_NAME)
+                        .put("ready", updater.readyVersion())
+                        .toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void check() { runOnUiThread(() -> updater.check(true)); }
+
+        @JavascriptInterface
+        public void reload() { runOnUiThread(MainActivity.this::reloadGame); }
+
+        @JavascriptInterface
+        public void openApk(String url) {
+            if (url != null && url.startsWith("https://github.com/")) runOnUiThread(() -> openLink(url));
+        }
+    }
+
     // ---- Updater.Listener (called on the UI thread) ----
 
     @Override
-    public void onGameReady(int version) {
+    public void onUpdateStatus(String state, int version, String detail, boolean manual) {
         if (isFinishing()) return;
-        new AlertDialog.Builder(this)
-                .setTitle("游戏已更新")
-                .setMessage("新版本（第 " + version + " 版）已经下载好了。现在重新载入吗？进度不会丢。")
-                .setPositiveButton("现在载入", (d, w) -> web.loadUrl(HOME))
-                .setNegativeButton("下次打开再说", null)
-                .show();
-    }
-
-    @Override
-    public void onNewApk(String url) {
-        if (isFinishing()) return;
-        new AlertDialog.Builder(this)
-                .setTitle("安装包有新版")
-                .setMessage("App 本身有改进，需要重新下载安装一次（游戏进度不会丢）。")
-                .setPositiveButton("去下载", (d, w) -> {
-                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
-                })
-                .setNegativeButton("以后", null)
-                .show();
+        // The settings row in the game shows every state.
+        String js = "window.__luodengUpdate&&window.__luodengUpdate(" + JSONObject.quote(state) + ","
+                + version + "," + JSONObject.quote(detail == null ? "" : detail) + ")";
+        web.evaluateJavascript(js, null);
+        if (manual) return;
+        // Checks the player did not ask for only speak up when there is something to do.
+        if ("ready".equals(state)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("游戏已更新")
+                    .setMessage("新版本（第 " + version + " 版）已经下载好了。现在重新载入吗？进度不会丢。\n以后也可以在游戏的「?」设置里点「现在载入」。")
+                    .setPositiveButton("现在载入", (d, w) -> reloadGame())
+                    .setNegativeButton("等会儿", null)
+                    .show();
+        } else if ("apk".equals(state)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("安装包有新版")
+                    .setMessage("App 本身有改进，需要下载新安装包覆盖安装一次（游戏进度不会丢）。")
+                    .setPositiveButton("去下载", (d, w) -> openLink(detail))
+                    .setNegativeButton("以后", null)
+                    .show();
+        }
     }
 }

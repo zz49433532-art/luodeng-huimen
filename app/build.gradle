@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 
 // The shell's own version. Bump APK_VERSION only when the Android code in this
 // folder changes; game updates do not need a new APK.
-def APK_VERSION = 1
+def APK_VERSION = 2
 def GAME_BASE = System.getenv("GAME_BASE_URL") ?: ""
 
 android {

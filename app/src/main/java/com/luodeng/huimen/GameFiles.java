@@ -44,6 +44,10 @@ public class GameFiles implements WebViewAssetLoader.PathHandler {
         if (path.isEmpty()) path = "index.html";
         if (path.contains("..")) return null;
         try {
+            if (path.equals("__app.js")) {
+                return new WebResourceResponse("text/javascript", "utf-8",
+                        ctx.getResources().openRawResource(R.raw.inject));
+            }
             InputStream in;
             if (useDownloaded()) {
                 File f = new File(downloadedDir(), path);
@@ -52,12 +56,27 @@ public class GameFiles implements WebViewAssetLoader.PathHandler {
             } else {
                 in = ctx.getAssets().open("game/" + path);
             }
+            if (path.equals("index.html")) in = withAppScript(in);
             String mime = mime(path);
             String enc = mime.startsWith("text/") || mime.endsWith("javascript") || mime.endsWith("json") ? "utf-8" : null;
             return new WebResourceResponse(mime, enc, in);
         } catch (Exception e) {
             return notFound();
         }
+    }
+
+    /** Adds the app's own script (settings row with the update button) to the game page. */
+    private static InputStream withAppScript(InputStream in) throws Exception {
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[65536];
+        int n;
+        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+        in.close();
+        String html = b.toString("utf-8");
+        String tag = "<script src=\"__app.js\"></script>";
+        int i = html.lastIndexOf("</body>");
+        html = i >= 0 ? html.substring(0, i) + tag + html.substring(i) : html + tag;
+        return new java.io.ByteArrayInputStream(html.getBytes("utf-8"));
     }
 
     private static WebResourceResponse notFound() {
@@ -77,6 +96,8 @@ public class GameFiles implements WebViewAssetLoader.PathHandler {
         if (l.endsWith(".jpg") || l.endsWith(".jpeg")) return "image/jpeg";
         if (l.endsWith(".svg")) return "image/svg+xml";
         if (l.endsWith(".mp3")) return "audio/mpeg";
+        if (l.endsWith(".mp4")) return "video/mp4";
+        if (l.endsWith(".webm")) return "video/webm";
         if (l.endsWith(".ogg")) return "audio/ogg";
         if (l.endsWith(".wav")) return "audio/wav";
         if (l.endsWith(".woff2")) return "font/woff2";
