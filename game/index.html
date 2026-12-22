@@ -2150,6 +2150,45 @@ function drawEmotes() {
 // small talk that carries the back story: one exchange per customer for each stage of the story, heard once
 const storyStage = () => { const f = SAVE.flags; return f.c5 ? 4 : f.bride ? 3 : f.temple ? 2 : f.xiaoman ? 1 : 0; };   // 4 = 十五: no more small talk
 const LINE15 = { huo: '今晚我举灯去牌坊底下。先买一盏亮的。', tu: '十五了。给祖上烧，也给她烧一份。', shu: '中元。两把香烛，一把给先父。', mi: '十五祭祖，元宝香烛各两份。……今年不讲价了。', xiu: '十五了。今晚的窗外头，会很亮吧。' };
+// v19: what the regulars say from their second visit on, by chapter ([line, 阿烬's reply, thanks]); before this the same worry came back
+// every few days (the teacher's mother had five death days in one month, the knocking went on after the embroidery loft was opened)
+const WALKMORE = {
+  huo: { 1: [['昨晚那盏叫风吹灭了。再来一盏！', '这回给你糊厚些。'], ['担子上不挂灯，夜里没人敢过来买糖。', '挑亮的给你。']],
+    2: [['渡口那头夜里起雾，没灯不敢挑担子。', '夜里别走河边。'], ['担子上的灯又磕破了。再来一盏！', '这回给你糊厚些。']],
+    3: [['绣楼那条巷子，我如今绕着走。来盏灯笼。', '绕着走是对的。'], ['夜里收摊，总觉得身后有针线声。来一盏！', '挑亮的给你。']],
+    4: [['昨晚戏台那头有锣响，吓得我糖都撒了。来盏亮的。', '听见了也别过去。'], ['走夜路的都提上灯了。我也添一盏。', '挑亮的给你。']],
+    5: [['这几夜镇外的风都是凉的。再添一盏。', '挑亮的给你。'], ['夜里赶路，一盏不够亮。再来一盏！', '这回给你糊厚些。']] },
+  tu: { 1: [['昨夜又梦见我爹了。三份元宝。', '三份，记下了。'], ['今天肉卖得好，给祖上也分点。三份！', '三份，记下了。']],
+    2: [['我爹托梦，说下面钱不够使。三份。', '三份，记下了。'], ['案板底下夜里老有响动。烧点元宝压一压。', '夜里把门闩好。']],
+    3: [['这几夜睡不踏实，拿刀的手都抖。三份元宝。', '三份，记下了。'], ['烧了这么些，我爹还是夜夜来。再烧三份。', '他是有话没说完。']],
+    4: [['给祖上的，照旧三份。', '三份，记下了。'], ['照旧三份。钱你数数，别少收。', '不少。']],
+    5: [['十五快到了。先烧三份，探探路。', '三份，记下了。'], ['照旧三份。今年多烧，不嫌多。', '三份，记下了。']] },
+  shu: { 1: [['夜里翻镇志，费烛。再要两把。', '给您挑芯子直的。'], ['学堂的孩子怕黑，我在窗台上多点两把。', '先生稍坐。']],
+    2: [['镇志缺的那一页，我还在找。夜里费烛，两把。', '给您挑芯子直的。'], ['学生问我，河灯是放给谁的。我答不上来。……两把香烛。', '先生稍坐。']],
+    3: [['夜里批课卷，烛火老是自己晃。再要两把。', '给您挑芯子直的。'], ['两把香烛。字写到半夜，灯下不敢抬头。', '先生稍坐。']],
+    4: [['先父的旧纸，我夜里一张张在看。费烛，两把。', '给您挑芯子直的。'], ['两把香烛。学堂今天早放了，孩子们怕走夜路。', '先生稍坐。']],
+    5: [['两把香烛。该写的字，我想赶在十五前写完。', '给您挑芯子直的。'], ['夜长，烛短。再要两把。', '先生稍坐。']] },
+  mi: { thanks: ['……手艺倒是不差。', '有劳了。'],   // from chapter 2 he has stopped haggling
+    1: [['老样子，元宝香烛各两份。零头抹了吧？', '不二价。'], ['各两份。买得多，总该让一点？', '师父定的价，我不敢改。']],
+    2: [['各两份。……价钱照你说的，不讲了。', '这就给您备。'], ['老样子，各两份。夜里柜上的秤老是自己响。', '把秤收进柜里吧。']],
+    3: [['各两份。米铺早早上了板，我来得晚。', '这就给您备。'], ['老样子。烧了，心里踏实些。', '这就给您备。']],
+    4: [['各两份。照价给，一文不少你的。', '这就给您备。'], ['老样子，各两份。', '这就给您备。']],
+    5: [['十五的先备下。元宝香烛各两份。', '这就给您备。'], ['各两份。……今年该多烧些。', '这就给您备。']] },
+  xiu: { first: 2,   // her first line is about the knocking, which belongs to the first two chapters
+    1: [['昨夜又敲了。三下，停一停，再三下。', '别开窗。我夜里巡到你那边。', '……谢谢你，阿烬。'], ['灯笼挂了一夜，敲窗的没走。再给我一盏。', '灯笼挂窗外，香烛点一夜。', '今晚我不怕了。']],
+    3: [['夜里绣不下去，针老是扎手。一盏灯笼，一把香烛。', '灯挂高些。', '……谢谢你，阿烬。'], ['灯笼和香烛，老样子。我想让窗外亮着。', '这就给你备。', '……谢谢你，阿烬。']],
+    4: [['这几夜窗外静了。灯，我还是想点着。', '点着吧。', '……谢谢你，阿烬。'], ['夜里绣到很晚，费灯。老样子。', '这就给你备。', '……谢谢你，阿烬。']] }
+};
+WALKMORE.xiu[2] = WALKMORE.xiu[1]; WALKMORE.xiu[5] = WALKMORE.xiu[4];
+function walkinLines() {
+  const ch = Math.min(5, chap());
+  for (const c of SAVE.cust) {
+    const W = WALKMORE[c.sp]; if (c.story || c.flag || c.heart || !W || !W[ch]) continue;
+    const n = SAVE.asked['w_' + c.sp] || 0; SAVE.asked['w_' + c.sp] = n + 1;
+    if (!n && ch <= (W.first || 9)) continue;
+    const v = W[ch][n % W[ch].length]; c.lines = [v[0]]; c.reply = [v[1]]; if (v[2]) c.thanks = [v[2]]; else if (W.thanks && ch > 1) c.thanks = W.thanks;
+  }
+}
 const pickLine = (v, d) => Array.isArray(v) ? v[(Math.random() * v.length) | 0] : (v || d);
 const GOSSIP = {
   wang: [[['c', '你师父走的那晚，我听见铜铃响了一路。'], ['c', '往镇外去的。铃声不慌，像是自己愿意去。'], ['a', '……我会把他找回来。'], ['c', '好孩子。夜里灯别灭。']]],
@@ -2215,6 +2254,7 @@ function genCustomers() {
   const total = SAVE.day === 1 ? 2 : 3;
   while (list.length < total && pool.length) list.push(pool.pop());
   SAVE.cust = list.map(c => Object.assign({ done: false, arrived: false }, c));
+  walkinLines();
   // on 十五 the walk-ins do not repeat their early-month worries
   if (SAVE.flags.c5) for (const c of SAVE.cust) if (!c.story && LINE15[c.sp]) { c.lines = [LINE15[c.sp]]; c.reply = ['好。', '这就给您备。']; c.thanks = ['多谢，阿烬。', '今晚……都会好的。']; }
 }
@@ -2664,13 +2704,14 @@ async function zhouMorning() {
   const gift = fell && (SAVE.charm || 0) < CHARM_MAX;
   SAVE.fell = 0; if (gift) SAVE.charm = (SAVE.charm || 0) + 1; if (tip) SAVE.bodyTip = 1; if (ask) SAVE.soulSaid = 1;
   persist();
-  if (slept) { await fade(1, .01); await caption(slept > 1 ? '这一觉，阿烬睡了 ' + (slept + 1) + ' 天。' : '这一觉，阿烬睡过了' + dayName(SAVE.day - 1) + '。', 2); await fade(0, .7); }
+  const sn = slept ? (SAVE.sleptN = (SAVE.sleptN || 0) + 1) : 0;   // v19: the second and third time are not word for word the first
+  if (slept) { await fade(1, .01); await caption(slept > 1 ? '这一觉，阿烬睡了 ' + (slept + 1) + ' 天。' : (sn === 2 ? '又是一觉，睡过了' : sn > 2 ? '这一觉，又睡过了' : '这一觉，阿烬睡过了') + dayName(SAVE.day - 1) + '。', 2); await fade(0, .7); }
   const z = actor('zhou', DOOR.x, DOOR.y, {});
   await walk(z, ZSLOT[0], ZSLOT[1], 64); z.face = -1;
   if (slept) {
-    await say(z, fell ? '你昏了' + (slept > 1 ? '好几天' : '一天一夜') + '，我把你背回来的。' : '可算醒了。你睡了' + (slept > 1 ? '好几天' : '整整一天一夜') + '，叫都叫不醒。');
+    await say(z, fell ? '你昏了' + (slept > 1 ? '好几天' : '一天一夜') + '，我把你背回来的。' : sn === 2 ? '又睡了一天一夜。跟那种东西交过手，人都得这么还一回。' : sn > 2 ? '醒了就好。灶上给你热着粥。' : '可算醒了。你睡了' + (slept > 1 ? '好几天' : '整整一天一夜') + '，叫都叫不醒。');
     await emote(AJ, 'sweat', .8);
-    await say(z, (slept > 1 ? '这几夜' : dayName(SAVE.day - 1) + '那一夜') + '的更，我替你守了。今天' + dayName(SAVE.day) + '。');
+    await say(z, (slept > 1 ? '这几夜' : dayName(SAVE.day - 1) + '那一夜') + (sn === 2 ? '的更，还是我守的。今天' : sn > 2 ? '，我守了。今天' : '的更，我替你守了。今天') + dayName(SAVE.day) + (sn > 1 && SAVE.day >= 12 ? '。离十五不远了。' : '。'));
   }
   if (fell) {
     // fail forward: every fall earns a charm, so nobody stays stuck on one night
@@ -3007,6 +3048,7 @@ async function xiaomanScene(g) {
     }
     await pan(p.x, p.y, .4); CS.cam = null;
   });
+  if (G === g) { g.errand = ''; errand(''); }   // v19: the line under the clock goes once tonight's errand is done
   resumeNight(g);
 }
 async function brideIntro(g) {
@@ -3055,6 +3097,7 @@ async function brideEnd(g, x, y) {
     p.carry = null;
     await pan(p.x, p.y, .4); CS.cam = null;
   });
+  if (G === g) { g.errand = ''; errand(''); }
   resumeNight(g);
 }
 async function deathScene(g) {
@@ -4059,7 +4102,7 @@ const CHAPS = {
     B: { who: '张屠户', sp: 'tu', lines: ['一个纸人，两把香烛。', '给我爹。他抬了一辈子轿，就那一趟不肯提。'], again: ['纸人和香烛，我爹还等着。', '我爹昨夜又托梦了。你快些。'], want: { zr: 1, xz: 2 }, pay: 70 } },
   5: { id: 'c5', name: '喜堂', place: 'hall', npc: { key: 'master', dx: 0, dy: 4 }, npcNote: '正南，过了乱葬岗的界碑还要走。师父在那儿。', npcErr: '去乱葬岗深处找师父',
     bossNote: '三更，喜堂。门一开就拦住它。', bossErr: '三更后 · 喜堂拦住纸新郎',
-    boss: { sp: 'lang', minion: 'jiao', down: '纸灰落地', pack: 3, T: { hp: 1150, speed: 34, dmg: 22, r: 13 } },
+    boss: { sp: 'lang', minion: 'jiao', down: '纸灰落地', pack: 3, T: { hp: 1400, speed: 34, dmg: 22, r: 13 } },
     A: { who: '庙祝', sp: 'zhu', lines: ['路是我封的。', '要我揭符，先把法事备齐：纸人一个，灯笼两盏，香烛两把。'], again: ['法事的东西不齐，那道符我揭不了。', '纸人一个，灯笼两盏，香烛两把。一样不能少。'], want: { zr: 1, dl: 2, xz: 2 }, pay: 40 },
     B: { who: '货郎', sp: 'huo', lines: ['阿烬，听说你明晚要去乱葬岗？', '我不在那本账上，可我有脚。给我一盏灯笼，算我一个。'], again: ['那盏灯笼，可别忘了我的。', '我担子都收了，就等这盏灯。'], want: { dl: 1 }, pay: 12 } }
 };
@@ -4181,7 +4224,7 @@ function chapNight(g, dt) {
   const G0 = g.goal; if (!G0 || G0.done) return;
   if (!g.chSaid && g.t > 2.6 && SAVE.guide >= 99) { g.chSaid = 1; note(p, G0.note, 3.6); errand(G0.err); g.errand = G0.err; }
   const d = Math.hypot(p.x - G0.x, p.y - G0.y);
-  if (G0.kind === 'npc') { if (d < 26 && g.state === 'play') { G0.done = 1; CHS['c' + g.ch + 'n'](g, G0.a); } return; }
+  if (G0.kind === 'npc') { if (d < 26 && g.state === 'play') { G0.done = 1; Promise.resolve(CHS['c' + g.ch + 'n'](g, G0.a)).then(() => { if (G === g && !g.escort) { g.errand = ''; errand(''); } }); } return; }   // v19: the errand line goes once the visit is over
   if (d < 120 && g.state === 'play') {
     if (g.t < STAGE_LEN * 2) { if (!G0.early) { G0.early = 1; note(p, '还没到时候。三更再来。', 3); } return; }
     G0.done = 1; CHS['c' + g.ch + 'boss'](g, G0.x, G0.y);
