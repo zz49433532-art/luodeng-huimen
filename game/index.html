@@ -388,6 +388,24 @@ body.filming .cornbtn,body.filming #helpBtn{display:none}
 .sethint{margin-top:8px;font-size:12px;color:var(--dim);min-height:1.2em}
 .prev.set i[data-hz]{font-style:normal}
 #pop .prev.set .ssel{flex:none}
+
+/* v18: the four endings on the title page */
+#endsScreen{align-items:flex-start}
+#endsCount{font-style:normal;font-family:inherit;font-size:.6em;color:var(--gold);margin-left:8px;letter-spacing:.08em}
+.endsnote{font-size:13px;color:#b8ad98;margin:-2px 0 12px;text-align:left;line-height:1.6}
+#endsList{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:12px}
+.ecard{background:var(--panel);border:1px solid var(--line);text-align:left;display:flex;flex-direction:column}
+.ecard.on{border-color:var(--gold)}
+.ecard .eart{position:relative;aspect-ratio:16/9;background:#07080d;overflow:hidden}
+.ecard .eart img{width:100%;height:100%;object-fit:cover;display:block}
+.ecard .eart .dark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--brush);font-size:44px;color:#3a3d4a;background:radial-gradient(circle at 50% 60%,#141722,#07080d 70%)}
+.ecard .ebody{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.ecard .ename{font-family:var(--brush);font-size:24px;color:var(--gold);line-height:1.1}
+.ecard:not(.on) .ename{color:#6f7285}
+.ecard .etext{font-size:13.5px;line-height:1.6;color:var(--paper);flex:1}
+.ecard:not(.on) .etext{color:#a9a393}
+.ecard .etext b{display:block;font-weight:500;font-size:12px;color:#8d8672;margin-bottom:1px}
+.ecard .sbtn{align-self:flex-start;margin-top:2px}
 </style>
 </head>
 <body>
@@ -441,7 +459,7 @@ body.filming .cornbtn,body.filming #helpBtn{display:none}
       <div class="sub">落灯镇·鬼月纸扎铺</div>
       <div class="keys">白天开铺扎纸，夜里提灯巡夜<br>白天：WASD 走动，走到客人或东西旁边按 F，也可以直接点（手机直接点）<br>夜里：WASD 或方向键移动（手机按住屏幕拖动），武器自动出手，P 暂停，F 全屏<br>捡材料装进背篓，走回镇口牌坊下站一会儿就能提前回镇</div>
       <button class="btn" id="startBtn">开铺</button>
-      <div><button class="btn ghost" id="castBtn">人物</button> <button class="btn ghost" id="resetBtn" hidden>从头再来</button> <button class="btn ghost" id="installBtn" hidden>装到桌面</button></div>
+      <div><button class="btn ghost" id="castBtn">人物</button> <button class="btn ghost" id="endsBtn">结局</button> <button class="btn ghost" id="resetBtn" hidden>从头再来</button> <button class="btn ghost" id="installBtn" hidden>装到桌面</button></div>
       <div id="endsLine"></div>
     </div>
   </div>
@@ -481,6 +499,13 @@ body.filming .cornbtn,body.filming #helpBtn{display:none}
     <div class="gal">
       <div class="galhead"><span class="brush">人物</span><button class="btn ghost" id="galBack" style="margin:0">返回</button></div>
       <div id="galList"></div>
+    </div>
+  </div>
+  <div class="overlay" id="endsScreen">
+    <div class="gal">
+      <div class="galhead"><span class="brush">牌坊下的灯 <i id="endsCount"></i></span><button class="btn ghost" id="endsBack" style="margin:0">返回</button></div>
+      <div class="endsnote">七月十五那一夜，有四种走法。走到过的，灯就亮着；没走到的，留了一句话。</div>
+      <div id="endsList"></div>
     </div>
   </div>
   <div id="bigArt"><img id="bigArtImg" alt=""><div id="bigArtName"></div></div>
@@ -1762,7 +1787,7 @@ function chips() {
   if (G.lock > 0) { const d = document.createElement('div'); d.className = 'upchip'; d.innerHTML = '<i>锁</i>'; d.title = '长命锁：灯要灭时复燃一次'; el.appendChild(d); }
   for (const u of UPS) { const l = G.up[u.id]; if (!l) continue; const d = document.createElement('div'); d.className = 'upchip'; d.innerHTML = '<i>' + u.seal + '</i>' + l; d.title = u.name + ' 第 ' + l + ' 重'; el.appendChild(d); }
 }
-function show(id) { for (const s of ['startScreen', 'levelScreen', 'pauseScreen', 'endScreen', 'galScreen']) $(s).classList.toggle('on', s === id); if (id) $('banner').classList.remove('show'); }
+function show(id) { for (const s of ['startScreen', 'levelScreen', 'pauseScreen', 'endScreen', 'galScreen', 'endsScreen']) $(s).classList.toggle('on', s === id); if (id) $('banner').classList.remove('show'); }
 function clearInput() { input.sx = input.sy = 0; $('stick').style.display = 'none'; stickId = null; }
 
 let cardsReadyAt = 0;
@@ -2223,7 +2248,7 @@ function popHtml() {
   if (k === 'help') return '<div class="prev set top"><b>画面</b>' + setBtnsHtml() + '<span>卡的话把清晰度调低。右下角是实际帧数。<i data-hz>' + hzHint() + '</i></span></div><div class="prev set top"><b>曲子</b>' + dayTuneHtml() + '<span>白天铺子里放哪一首</span></div><div class="helpgrid"><b>白天</b><span>' + KEY('W') + KEY('A') + KEY('S') + KEY('D') + ' 或方向键走动，也可以直接点地板</span><b></b><span>走到客人、案台、货架、墙上的灯、门的旁边，按 ' + KEY('F') + ' 或点一下</span><b></b><span>单子打开后：' + KEY('F') + ' 是红色按钮，' + KEY('1') + '–' + KEY('4') + ' 选第几行，' + KEY('Esc') + ' 关上</span>' +
     '<b>夜里</b><span>' + KEY('W') + KEY('A') + KEY('S') + KEY('D') + ' 或方向键走动，武器自己出手</span><b></b><span>' + KEY('P') + ' 暂停，' + KEY('F') + ' 全屏，升级时按 ' + KEY('1') + KEY('2') + KEY('3') + ' 选</span>' +
     '<b>手机</b><span>白天点人和东西；夜里按住屏幕拖着走。横过来屋子更大</span><b>对话</b><span>点一下或按空格：先把这句显示完，再到下一句</span></div>' +
-    '<div class="prev"><b>分镜</b><span>开场和四个结局的漫画。正式的结局在七月十五那一夜</span><div class="acts">' + [['open', '开场'], ['end1', '《落灯》'], ['end2', '《长明》'], ['end3', '《封门》'], ['end4', '《换灯》']].map(([k, t]) => '<button class="sbtn" data-act="comic" data-id="' + k + '">' + t + '</button>').join('') + '</div></div>' +
+    '<div class="prev"><b>分镜</b><span>开场，和你走到过的结局。没走到的，标题页「结局」里留了话</span><div class="acts">' + [['open', '开场'], ['end1', '《落灯》'], ['end2', '《长明》'], ['end3', '《封门》'], ['end4', '《换灯》']].map(([k, t]) => k === 'open' || ENDSEEN[k] ? '<button class="sbtn" data-act="comic" data-id="' + k + '">' + t + '</button>' : '<button class="sbtn" disabled>？？？</button>').join('') + '</div></div>' +
     (Object.keys(FILM).some(k => FILM[k].ready) ? '<div class="prev"><b>章末故事</b><span>每章打完头目后放的动画小故事，有旁白</span><div class="acts">' + Object.keys(FILM).filter(k => FILM[k].ready).map(k => '<button class="sbtn" data-act="film" data-id="' + k + '">《' + FILM[k].title + '》</button>').join('') + '</div></div>' : '');
   if (k === 'book') return bookHtml();
   if (k === 'cust') {
@@ -2624,6 +2649,7 @@ async function openingScene() {
   await say(z2, '铺子不能关。鬼月里，家家都要烧纸。');
   await say(z2, '白天开铺，夜里的更，你顶上。');
   hop(AJ); await say(AJ, '嗯。');
+  await ngOpening(z2);
   await walk(z2, DOOR.x, DOOR.y, 54); dropActor(z2);
   SAVE.flags.intro = true; SAVE.zhouDay = SAVE.day; persist(); panel(true); renderPanel();
 }
@@ -2992,6 +3018,7 @@ async function brideIntro(g) {
     p.face = 1; pan(p.x + 48, p.y - 8, .9);
     await sg.go(sx, sy, 64);
     sg.s.bob = 0; await emote(p, '!', .8);
+    if (NG()) await say(p, '……又是这顶轿子。');
     await csWait(.3); sg.s.sp = 'sedanE'; await csWait(.9);
     const b = actor('bride', sx, sy + 3, { alpha: 0, glow: 26 });
     await tween(b, 'alpha', 1, .8);
@@ -4185,10 +4212,52 @@ function escortTick(g, dt) {
 async function finishGame(key) {
   ENDSEEN[key] = 1; try { localStorage.setItem('luodeng-endings', JSON.stringify(ENDSEEN)); } catch (e) {}
   const keep = { perm: SAVE.perm, charm: SAVE.charm };
+  ENDSEEN.last = key; try { localStorage.setItem('luodeng-endings', JSON.stringify(ENDSEEN)); } catch (e) {}
   SAVE = freshSave(); Object.assign(SAVE, keep); SAVE.ng = 1; persist();   // a new month keeps what he bought and learned
   clearActors(); CS.cam = null; G = newGame(); $('hud').style.display = 'none'; errand(''); show('startScreen'); refreshStart();
 }
 { const r0 = refreshStart; refreshStart = function () { r0(); const el = $('endsLine'); if (el) { const ks = Object.keys(ENDING).filter(k => ENDSEEN[k]); el.textContent = ks.length ? '牌坊下的灯 ' + ks.length + ' / 4：' + ks.map(k => '《' + ENDING[k][0] + '》').join('') : ''; } }; }
+
+/* ---------- v18: the four endings as a wall of lanterns on the title page; and a second month that half remembers the first ---------- */
+const ENDCARD = {
+  end1: { im: 'c_a7', pos: '50% 62%', did: '全镇提着灯到了河边，把她送回了家。', hint: '账上划掉五户，回门的三样礼也扎齐。两头都不落空。' },
+  end2: { im: 'c_b4', pos: '45% 60%', did: '礼齐了，门没开。师父把自己点成了灯，送她过河。', hint: '三样礼都扎齐了，可账上肯站出来的，不到五户。' },
+  end3: { im: 'c_d7', pos: '50% 55%', did: '话都说出口了，心里干净了。然后，他们又把门钉上了。', hint: '账上划掉了五户，可红箱子里的礼，没有扎齐。' },
+  end4: { im: 'c_e7', pos: '50% 50%', did: '没有人来。阿烬对师父说：换我。', hint: '账没人认，礼也没备。十五那一夜，空着手走到底。' }
+};
+const endKeys = () => Object.keys(ENDING).filter(k => ENDSEEN[k]);
+const NG = () => !!SAVE.ng || endKeys().length > 0;   // he has walked this month before
+function openEndings() {
+  const seen = endKeys(); $('endsCount').textContent = seen.length + ' / 4';
+  $('endsList').innerHTML = Object.keys(ENDING).map(k => {
+    const C = ENDCARD[k], on = !!ENDSEEN[k];
+    return '<div class="ecard' + (on ? ' on' : '') + '"><div class="eart">' + (on ? '<img alt="《' + ENDING[k][0] + '》的一格画" loading="lazy" src="art/' + C.im + '.webp" style="object-position:' + C.pos + '">' : '<div class="dark">？</div>') + '</div>' +
+      '<div class="ebody"><div class="ename">' + (on ? '《' + ENDING[k][0] + '》' : '还没点亮') + '</div><div class="etext">' + (on ? C.did : '<b>留的话</b>' + C.hint) + '</div>' +
+      (on ? '<button type="button" class="sbtn" data-end="' + k + '">重看这一夜</button>' : '') + '</div></div>';
+  }).join('');
+  show('endsScreen');
+}
+async function replayEnding(key) {
+  if (CS.on || !ENDSEEN[key]) return;
+  show(null);
+  await runScene(async () => { await fade(1, .5); music(ENDING[key][1]); await comic(COMIC[key]); await caption('《' + ENDING[key][0] + '》', 2.2); music(''); });
+  openEndings();
+}
+$('endsBtn').addEventListener('click', openEndings);
+$('endsBack').addEventListener('click', () => show('startScreen'));
+$('endsList').addEventListener('click', e => { const b = e.target.closest('[data-end]'); if (b) replayEnding(b.dataset.end); });
+// the second month: 阿烬 half remembers, and 老周 answers with what went wrong last time
+const NGZ = {
+  end1: [['z', '梦要是个好梦，就照着它再走一遍。']],
+  end2: [['a', '梦里……镇上一扇门都没开。'], ['z!', 'sweat'], ['z', '门，得一户一户去敲。账上有名字的，都得自己开口。']],
+  end3: [['a', '梦里门都开了。可她空着手，站在门槛里头。'], ['z', '回门要带礼。红纸别省，该扎的都扎出来。']],
+  end4: [['a', '梦里……提灯的人，换成了我。'], ['z!', '!'], ['z', '呸呸呸。账要有人认，礼要有人备，两头都别落空。']]
+};
+async function ngOpening(z) {
+  if (!NG()) return;
+  await csWait(.4); await emote(AJ, '…', .9);
+  await play([['a', '周叔……这些话，我好像听你说过一回。'], ['z!', '…'], ['z', '七月里的梦，醒了就别往外说。']].concat(NGZ[ENDSEEN.last] || []), { z, a: AJ });
+}
 
 /* ---------- comics of chapters two to five (three panels each, painted by Gemini) ---------- */
 Object.assign(COMIC, {
@@ -4409,6 +4478,7 @@ CHS.c6start = async g => {
     banish(g, p.x, p.y, 600); music('lamentSoft'); pan(H.x, H.y - 8, .1);
     const m = E.ms = actor('master', H.x - 24, H.y + 10, { glow: 22, face: 1 }), r = E.yao = actor(null, H.x + 2, H.y + 2, { sp: 'yao', glow: 26, face: -1 }); r.nm = NAMES.yao;
     p.face = -1; await csWait(.8);
+    if (NG()) await play([['m', '这条路……你像是走过。'], ['a', ENDSEEN.last === 'end1' ? '梦里走过一回。这回，还照那样走。' : '梦里走过一回。这回，不那样走了。']], { r, m, a: p });
     if (gifts) {
       await play([['a', '河灯，写了你的名字。嫁衣，补全了。轿子是新的，红纸扎的。'], ['r!', '…'], ['r', '回门礼……是娘家给备的。'], ['r', '三十年了。头一回有人给我备。'], ['m', '走吧。我扶着你。阿烬，灯在前头。'], ['r', '路过戏台和绣楼，让我停一停。']], { r, m, a: p });
       g.zhou && (g.zhou.x = GATE.x + 26);
