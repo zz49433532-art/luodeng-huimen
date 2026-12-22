@@ -3114,7 +3114,7 @@ $('resetBtn').addEventListener('click', () => {
 $('resumeBtn').addEventListener('click', togglePause);
 $('pauseBtn').addEventListener('click', togglePause);
 
-/* ---------- audio: music and sound effects are synthesised here, there are no sound files ---------- */
+/* ---------- audio: music and sound effects are synthesised here, except the recorded shop and night music (v18bgm.js) ---------- */
 const AU = { ctx: null, on: true, story: '', mode: '', bar: 0, next: 0, bus: null, tg: null, last: {}, combo: 0, comboT: 0 };
 try { AU.on = localStorage.getItem('luodeng-sound') !== 'off'; } catch (e) {}
 const NOTE = (() => { const m = {}, n = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']; for (let o = 1; o < 7; o++) n.forEach((k, i) => { m[k + o] = 440 * Math.pow(2, (i - 9) / 12 + o - 4); }); return m; })();
@@ -3397,7 +3397,8 @@ function musicMode() {
 function nightTension() { const g = G; if (!g) return 0; if (g.enemies.some(e => e.type === 'boss')) return 4; return CS.on ? Math.min(1, g.stage || 0) : Math.min(3, g.stage || 0); }
 function auTick() {
   const c = AU.ctx; if (!c || c.state !== 'running') return;
-  const now = c.currentTime, mode = AU.on ? musicMode() : '', M = AU.g.music;
+  const now = c.currentTime, want = AU.on ? musicMode() : '', mode = want && bgmPick(want), M = AU.g.music;
+  bgmTick(mode, nightTension());
   if (mode !== AU.mode) {
     if (AU.tg) { const old = AU.tg; old.gain.cancelScheduledValues(now); old.gain.setTargetAtTime(0, now, .5); setTimeout(() => old.disconnect(), 4000); }
     AU.mode = mode; AU.bar = 0; AU.next = now + .25;
@@ -3409,7 +3410,7 @@ function auTick() {
   while (mode && AU.next < now + .7) AU.next += TRACK[mode](AU.bus, AU.bar++, AU.next, nightTension());
 }
 function auStart() {
-  if (!AU.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { AU.ctx = new C(); AU.g = auGraph(AU.ctx); setInterval(auTick, 110); } catch (e) { AU.ctx = null; return; } }
+  if (!AU.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { AU.ctx = new C(); AU.g = auGraph(AU.ctx); setInterval(auTick, 110); for (const k in BGM) bgmFetch(BGM[k]).catch(() => { BGM[k].req = null; }); } catch (e) { AU.ctx = null; return; } }
   if (AU.ctx.state === 'suspended') AU.ctx.resume();
 }
 function setSound(on) {
@@ -3483,13 +3484,77 @@ TRACK.shop4 = function (B, bar, t) {
   if (i % 4 === 0) wood(B, t, .1, 1050); if (i === 15) bell(B, NOTE.C6, t + beat, .16, 3);
   return 3 * beat;
 };
-const DAYTUNES = [['shop', '铺子'], ['shop2', '晨市'], ['shop3', '檐下'], ['shop4', '扎纸谣']];
-let DAYTUNE = -1;   // -1: a different one each day
-try { const v = +localStorage.getItem('luodeng-daytune'); if (v >= 1 && v <= DAYTUNES.length) DAYTUNE = v - 1; } catch (e) {}
+// v18: the recorded tune comes first and is what plays unless the player picks another (stored by name; the older choice by number is dropped with the old default)
+const DAYTUNES = [['bgmShop', '民间侦探'], ['shop', '铺子'], ['shop2', '晨市'], ['shop3', '檐下'], ['shop4', '扎纸谣']];
+let DAYTUNE = 0;   // -1: a different one each day
+try { const v = localStorage.getItem('luodeng-daytune2'), n = DAYTUNES.findIndex(t => t[0] === v); if (v === 'daily') DAYTUNE = -1; else if (n >= 0) DAYTUNE = n; } catch (e) {}
 const dayTrack = () => DAYTUNES[DAYTUNE >= 0 ? DAYTUNE : (SAVE.day - 1) % DAYTUNES.length][0];
-function setDayTune(n) { DAYTUNE = n; try { localStorage.setItem('luodeng-daytune', n < 0 ? '0' : String(n + 1)); } catch (e) {} }
-const dayTuneHtml = () => '<button class="sbtn' + (DAYTUNE < 0 ? ' pri' : '') + '" data-act="tune" data-id="-1">每天换</button>' + DAYTUNES.map(([k, nm], n) => '<button class="sbtn' + (DAYTUNE === n ? ' pri' : '') + '" data-act="tune" data-id="' + n + '">' + nm + '</button>').join('');
+function setDayTune(n) { DAYTUNE = n; try { localStorage.setItem('luodeng-daytune2', n < 0 ? 'daily' : DAYTUNES[n][0]); } catch (e) {} }
+const dayTuneHtml = () => { const b = (n, nm) => '<button class="sbtn' + (DAYTUNE === n ? ' pri' : '') + '" data-act="tune" data-id="' + n + '">' + nm + '</button>'; return DAYTUNES.map(([k, nm], n) => b(n, nm)).join('') + b(-1, '每天换'); };
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-act="tune"]'); if (!b) return; e.stopPropagation(); setDayTune(+b.dataset.id); for (const x of document.querySelectorAll('[data-act="tune"]')) x.classList.toggle('pri', +x.dataset.id === DAYTUNE); }, true);
+/* ---------- v18: recorded music. The shop and the night play a real ensemble from art/bgm_*.mp3 (made by make_bgm.py); the synthesised tunes stay as the other choices and as the fallback ---------- */
+// Each file holds .5 s of lead-in, a loop of exactly `len` seconds, and .5 s more of the same loop, so any window of `len` seconds repeats without a seam.
+const BGM = {
+  bgmShop: { src: 'art/bgm_shop.mp3', len: 68.5714, vol: .44, syn: 'shop' },
+  bgmNight: { src: 'art/bgm_night.mp3', len: 70, vol: .52, syn: 'night' }
+};
+const BGN = { inp: null, lp: null, cur: null };   // the recorded music has an output of its own: no synthetic reverb on top of a finished mix
+const bgmFetch = b => b.req || (b.req = fetch(b.src).then(r => { if (!r.ok) throw new Error('bgm ' + r.status); return r.arrayBuffer(); }));
+function bgmLoad(k) {
+  const b = BGM[k], now = performance.now();
+  if (b.buf || b.busy || (b.fail && now - b.fail < 30000)) return;
+  b.busy = 1; b.t0 = now;
+  bgmFetch(b).then(raw => AU.ctx.decodeAudioData(raw.slice(0)))
+    .then(buf => { if (buf.duration < b.len + .9) throw new Error('bgm length ' + buf.duration); b.buf = buf; b.busy = b.fail = 0; })
+    .catch(() => { b.busy = 0; b.req = null; b.fail = performance.now(); });
+}
+// which track to play for a mode: the recording if it is ready, silence for a moment while it loads, the old tune if it cannot be had
+function bgmPick(mode) {
+  const k = mode === 'night' ? 'bgmNight' : mode, b = BGM[k]; if (!b) return mode;
+  bgmLoad(k); if (b.buf) return k;
+  return b.fail || performance.now() - b.t0 > 8000 ? b.syn : '';
+}
+function bgmStop() {
+  const c = BGN.cur; if (!c) return; BGN.cur = null;
+  const now = AU.ctx.currentTime, b = BGM[c.k];
+  b.at = (c.from + now - c.t) % b.len; b.left = now;
+  c.g.gain.cancelScheduledValues(now); c.g.gain.setTargetAtTime(0, now, .5); c.s.stop(now + 4);
+  setTimeout(() => c.g.disconnect(), 4300);
+}
+function bgmPlay(k) {
+  const c = AU.ctx, b = BGM[k], now = c.currentTime;
+  if (!BGN.inp) { BGN.inp = c.createGain(); BGN.lp = c.createBiquadFilter(); BGN.lp.type = 'lowpass'; BGN.lp.frequency.value = 20000; BGN.inp.connect(BGN.lp); BGN.lp.connect(AU.g.out); }
+  // back from a short scene: go on where it stopped; otherwise from the top
+  const from = b.left && now - b.left < 90 && b.day === SAVE.day ? b.at : 0, s = c.createBufferSource(), g = c.createGain();
+  s.buffer = b.buf; s.loop = true; s.loopStart = .5; s.loopEnd = .5 + b.len; b.day = SAVE.day;
+  g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(b.vol, now + (from ? 1.6 : .35)); s.connect(g); g.connect(BGN.inp); s.start(now, .5 + from);
+  BGN.cur = { k, s, g, t: now, from };
+  for (const o in BGM) if (o !== k) BGM[o].buf = null;   // one decoded track is about 25 MB, so only the one in use is kept
+}
+function bgmTick(mode, k) {
+  const now = AU.ctx.currentTime;
+  if ((BGN.cur ? BGN.cur.k : '') !== (BGM[mode] ? mode : '')) { bgmStop(); if (BGM[mode]) bgmPlay(mode); }
+  if (!BGN.inp) return;
+  BGN.lp.frequency.setTargetAtTime(CS.sepia ? 1100 : 20000, now, .4);
+  BGN.inp.gain.setTargetAtTime((G && G.state === 'paused' ? .3 : 1) * (mode === 'bgmNight' ? 1 + k * .05 : 1), now, .3);
+}
+TRACK.bgmShop = () => 4;
+// what the night adds as it gets worse, on top of the recording: woodfish, then a heartbeat, then something calling, then the drums of a boss
+TRACK.bgmNight = function (B, bar, t, k) {
+  const beat = 60 / 56, L = 4 * beat, i = bar % 8, h = n => hsh(bar * 4.9 + n);
+  if (k >= 1) { if (i === 5) knocks(B, t + beat, .8, 8 + k); else if (h(1) < .4) wood(B, t + h(2) * 3 * beat, .5, 520); }
+  if (k >= 2 && k < 4) for (const b of (k >= 3 ? [0, .36, 2, 2.36] : [0, .36])) drum(B, t + b * beat, b % 1 ? .4 : .62);
+  if (k >= 3 && i % 4 === 2) wail(B, NOTE['G#4'], NOTE['C#4'], t + beat * .5, L * .8, .5);
+  if (k >= 4) {
+    for (let b = 0; b < 8; b++) drum(B, t + b * .5 * beat, [.95, .35, .6, .35, .85, .35, .6, .5][b]);
+    if (i % 4 === 0) gong(B, t, .8);
+    if (i % 2) knocks(B, t + 2 * beat, .4, 8);
+    for (const n of [0, 1]) drone(B, [NOTE['C#2'], NOTE.D2][n], t, L, .7, .005);
+  }
+  return L;
+};
+// a phone in a pocket or a hidden tab must not go on playing
+document.addEventListener('visibilitychange', () => { const c = AU.ctx; if (!c) return; if (document.hidden) c.suspend(); else c.resume(); });
 /* ---------- v13: painted pickups, way markers, cached text, frame counter ---------- */
 // Everything that used to be a pixel block or a per-frame path (soul wisps, dropped materials, coins, talismans, shadows,
 // damage numbers) is painted once into a small canvas at the screen's resolution and then stamped. It looks finer, and a
