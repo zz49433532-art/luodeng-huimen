@@ -266,6 +266,7 @@ body.shop #helpBtn{display:block}
 .prev b{font-family:var(--brush);font-weight:400;font-size:18px;color:#f1dfae;margin-right:12px}
 .prev .acts{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
 .bubble.tut{border-style:dashed}
+.bubble.tut:after{bottom:auto;top:-8px;transform:rotate(225deg)}
 .spot .key{display:none}
 .spot.near .key{display:inline-block}
 .spot.near{background:#57401f;color:#fff}
@@ -1465,7 +1466,7 @@ function update(dt) {
       ux += px * w; uy += py * w;
     } else if (e.type === 'boss') {
       g.bossT += dt;
-      if (g.bossT > 5) { g.bossT = 0; for (let i = 0; i < 5 && es.length < MAXE; i++) { const a = Math.random() * TAU; addEnemy(g, e.minion || 'ghost', e.x + Math.cos(a) * 22, e.y + Math.sin(a) * 22); } part(g, e.x, e.y - 16, '#c23b2e', 14, 80, .4); }
+      if (g.bossT > 5) { g.bossT = 0; for (let i = 0; i < (e.pack || 5) && es.length < MAXE; i++) { const a = Math.random() * TAU; addEnemy(g, e.minion || 'ghost', e.x + Math.cos(a) * 22, e.y + Math.sin(a) * 22); } part(g, e.x, e.y - 16, '#c23b2e', 14, 80, .4); }
     }
     e.x += (ux * v + e.kx) * dt; e.y += (uy * v + e.ky) * dt;
     const dec = Math.exp(-7 * dt); e.kx *= dec; e.ky *= dec;
@@ -1815,7 +1816,8 @@ function endNight(kind) {
   const keep = kind === 'dead' ? .5 : 1, got = [];
   for (const k in g.bag) { const n = Math.floor(g.bag[k] * keep); SAVE.mats[k] += n; if (n) got.push(img(sprIcon(k)) + MATS[k].name + ' ×' + n); }
   const coins = Math.floor(g.coins * keep); SAVE.money += coins; if (coins) got.push(img(sprIcon('coin')) + '铜钱 ×' + coins);
-  SAVE.day = nextDay(SAVE.day); SAVE.cust = null; if (kind === 'dead') SAVE.fell = 1; persist();
+  { const d0 = SAVE.day; SAVE.day = nextDay(d0); if (SAVE.day > d0 + 1) SAVE.slept = SAVE.day - d0 - 1; }
+  SAVE.cust = null; if (kind === 'dead') SAVE.fell = 1; persist();
   $('endTitle').textContent = kind === 'dawn' ? '鸡鸣天亮' : kind === 'dead' ? '灯灭了' : '平安回镇';
   $('endLoot').innerHTML = got.length ? got.join('　') : '两手空空';
   $('stTime').textContent = fmt(Math.min(g.t, RUN_LEN)); $('stKills').textContent = g.kills; $('stLvl').textContent = '第 ' + g.lvl + ' 重';
@@ -2072,6 +2074,9 @@ function placeBubbles() {
     let y = (a.y - (a.z || 0) - CAMY - hgt - (a.emote ? 15 : 4)) * SC;
     const half = e.w / 2 + 6, cx = Math.max(half, Math.min(maxX - half, x));
     y = Math.max(e.h + 14, y);
+    // the first-day lesson hangs under 阿烬's feet: above his head it covered the tags of the things he is pointing at
+    if (e.under === undefined) e.under = e.el.classList.contains('tut');
+    if (e.under) y = Math.min(innerHeight - 58, (a.y - CAMY + 3) * SC + 8 + e.h) + 9;
     e.el.style.transform = 'translate(' + Math.round(cx - e.w / 2) + 'px,' + Math.round(y - e.h - 9) + 'px)';
     e.el.style.setProperty('--tail', Math.round(Math.max(-e.w / 2 + 14, Math.min(e.w / 2 - 14, x - cx))) + 'px');
   }
@@ -2436,8 +2441,7 @@ async function morning() {
   if (SCENE !== 'shop' || !AJ || G.state !== 'shop') return;
   SAVE.arrived = SAVE.day; persist(); panel(true); renderPanel();
   const ep2 = EPOCH;
-  for (let i = 0; i < SAVE.cust.length; i++) {
-    if (ep2 !== EPOCH) return;
+  for (let i = 0; ep2 === EPOCH && SAVE.cust && i < SAVE.cust.length; i++) {
     if (!custA[i] && !SAVE.cust[i].done) { arrive(i, false); await csWait(1.5); }
   }
 }
@@ -2628,16 +2632,23 @@ async function zhouMorning() {
   const key0 = f.bride ? 'bride' : f.temple ? 'temple' : f.xiaoman ? 'xiaoman' : f.horse ? 'horse' : SAVE.day >= 2 ? 'cry' : '';
   const key = !key0 || SAVE.zhouSaid === key0 ? '' : key0, fell = SAVE.fell, tip = !SAVE.bodyTip && SAVE.day >= 2, ask = !!f.soul && !SAVE.soulSaid;
   SAVE.zhouDay = SAVE.day;
-  if (!key && !fell && !tip && !ask && !chapKey()) { persist(); return; }
+  const slept = SAVE.slept || 0; SAVE.slept = 0;
+  if (!key && !fell && !tip && !ask && !chapKey() && !slept) { persist(); return; }
   if (key) SAVE.zhouSaid = key;
   const gift = fell && (SAVE.charm || 0) < CHARM_MAX;
   SAVE.fell = 0; if (gift) SAVE.charm = (SAVE.charm || 0) + 1; if (tip) SAVE.bodyTip = 1; if (ask) SAVE.soulSaid = 1;
   persist();
+  if (slept) { await fade(1, .01); await caption(slept > 1 ? '这一觉，阿烬睡了 ' + (slept + 1) + ' 天。' : '这一觉，阿烬睡过了' + dayName(SAVE.day - 1) + '。', 2); await fade(0, .7); }
   const z = actor('zhou', DOOR.x, DOOR.y, {});
   await walk(z, ZSLOT[0], ZSLOT[1], 64); z.face = -1;
+  if (slept) {
+    await say(z, fell ? '你昏了' + (slept > 1 ? '好几天' : '一天一夜') + '，我把你背回来的。' : '可算醒了。你睡了' + (slept > 1 ? '好几天' : '整整一天一夜') + '，叫都叫不醒。');
+    await emote(AJ, 'sweat', .8);
+    await say(z, (slept > 1 ? '这几夜' : dayName(SAVE.day - 1) + '那一夜') + '的更，我替你守了。今天' + dayName(SAVE.day) + '。');
+  }
   if (fell) {
     // fail forward: every fall earns a charm, so nobody stays stuck on one night
-    await say(z, '昨夜是我把你背回来的。'); await emote(AJ, 'sweat', .9);
+    if (!slept) { await say(z, '昨夜是我把你背回来的。'); await emote(AJ, 'sweat', .9); }
     if (gift) {
       await say(z, '拿着。城隍庙求的平安符，贴身带好。'); hop(AJ, 55); part(G, AJ.x, AJ.y - 16, '#ffd866', 10, 36, .6);
       await say(z, '带着它，鬼挠你也轻些。<span class="fx">受到的伤害 -7%，现在 ' + SAVE.charm + ' 张</span>');
@@ -3916,7 +3927,7 @@ const iconArt = k => { const u = 'art/i_' + ICONART[k] + '.webp'; PKURL[u] = 1; 
 for (const [id, more] of [['oil', [150, 210]], ['sword', [190, 260]], ['bag', [130]]]) PERMS.find(p => p.id === id).costs.push(...more);
 function fixSave(v) {
   for (const k of ['hd', 'jy', 'zr', 'g1', 'g2', 'g3']) v.goods[k] = v.goods[k] || 0;
-  v.mats.hong = v.mats.hong || 0; v.heart = v.heart || {}; v.said = v.said || {}; v.bossFail = v.bossFail || {};
+  v.mats.hong = v.mats.hong || 0; v.heart = v.heart || {}; v.said = v.said || {}; v.bossFail = v.bossFail || {}; v.asked = v.asked || {};
   return v;
 }
 fixSave(SAVE);
@@ -3927,11 +3938,11 @@ try { ENDSEEN = JSON.parse(localStorage.getItem('luodeng-endings') || '{}') || {
 /* the seven families on the ledger. 庙祝 and 老周 speak as the story goes; the other five come back, after they have told their
    part, with an order they will not pay for: something for 红药, in their own name. Five of seven open the town's doors on 十五. */
 const HEARTS = {
-  mi: { who: '米铺掌柜', sp: 'mi', after: 'c2', want: { yb: 3 }, lines: ['……这一单，我不给钱。', '三份元宝。烧给她，落我爹的名字。'], done: ['我自己写：“米铺欠红药姑娘，聘礼一份。”', '十五那晚，我开门。'] },
-  wang: { who: '王婆', sp: 'wang', after: 'c3b', want: { xz: 2 }, lines: ['这单婆婆不给钱，孩子。', '两把香烛。我自己去绣楼底下点。'], done: ['我给人端了一辈子盖头。', '十五那晚，我替她把盖头掀了。'] },
-  xiu: { who: '绣娘', sp: 'xiu', after: 'c3', want: { dl: 1 }, lines: ['阿烬，这盏灯我不给钱。', '我要挂在绣楼的窗下。她绣花的时候，亮一点。'], done: ['我娘把那扇窗锁了三十年。', '十五那晚，我把绣楼的窗全推开。'] },
-  shu: { who: '私塾先生', sp: 'shu', after: 'c4', want: { xz: 2 }, lines: ['这两把香烛，算我赊的，不还。', '我要去戏台前念一张纸：“冥婚书，作废。”'], done: ['这五个字，我替先父写。', '十五那晚，我站到牌坊底下念。'] },
-  tu: { who: '张屠户', sp: 'tu', after: 'c4b', want: { zr: 1 }, lines: ['这个纸人我不给钱。', '让它替我爹，先去给她磕个头。'], done: ['我爹抬她出去。', '十五那晚，我抬她回来。算我一个。'] }
+  mi: { who: '米铺掌柜', sp: 'mi', after: 'c2', want: { yb: 3 }, lines: ['……这一单，我不给钱。', '三份元宝。烧给她，落我爹的名字。'], again: ['那三份元宝，我还等着。落我爹的名字。', '不催你。夜里睡不着，过来站一站。', '账我又翻了一遍。欠她的，一文没少。'], done: ['我自己写：“米铺欠红药姑娘，聘礼一份。”', '十五那晚，我开门。'] },
+  wang: { who: '王婆', sp: 'wang', after: 'c3b', want: { xz: 2 }, lines: ['这单婆婆不给钱，孩子。', '两把香烛。我自己去绣楼底下点。'], again: ['孩子，那两把香烛，婆婆还等着呢。', '不急。婆婆这把年纪，等得起。', '昨夜我又梦见那块盖头了。'], done: ['我给人端了一辈子盖头。', '十五那晚，我替她把盖头掀了。'] },
+  xiu: { who: '绣娘', sp: 'xiu', after: 'c3', want: { dl: 1 }, lines: ['阿烬，这盏灯我不给钱。', '我要挂在绣楼的窗下。她绣花的时候，亮一点。'], again: ['阿烬，那盏灯……还没扎好吗？', '窗下还黑着。我再等一天。', '我把窗台擦过了，就等灯。'], done: ['我娘把那扇窗锁了三十年。', '十五那晚，我把绣楼的窗全推开。'] },
+  shu: { who: '私塾先生', sp: 'shu', after: 'c4', want: { xz: 2 }, lines: ['这两把香烛，算我赊的，不还。', '我要去戏台前念一张纸：“冥婚书，作废。”'], again: ['那两把香烛，老夫还候着。', '那张纸我每晚重抄一遍。香烛一到，我就去念。', '不急。字，我越抄越稳了。'], done: ['这五个字，我替先父写。', '十五那晚，我站到牌坊底下念。'] },
+  tu: { who: '张屠户', sp: 'tu', after: 'c4b', want: { zr: 1 }, lines: ['这个纸人我不给钱。', '让它替我爹，先去给她磕个头。'], again: ['纸人呢？我爹那个头，还欠着没磕。', '肉铺我先关了。就等你这个纸人。', '我不走。今天我就在门口等。'], done: ['我爹抬她出去。', '十五那晚，我抬她回来。算我一个。'] }
 };
 const HEART_ALL = ['zhou', 'zhu', 'mi', 'wang', 'xiu', 'shu', 'tu'], HEART_NAME = { zhou: '老周', zhu: '庙祝', mi: '米铺掌柜', wang: '王婆', xiu: '绣娘', shu: '私塾先生', tu: '张屠户' };
 const heartN = () => HEART_ALL.filter(k => SAVE.heart[k]).length;
@@ -3942,23 +3953,23 @@ const CHAPS = {
   2: { id: 'c2', name: '河灯', place: 'river', npc: { key: 'kid', dx: 4, dy: 14 }, npcNote: '渡口在东南，跟着灯杆走。小满在栈桥上。', npcErr: '去渡口找小满',
     bossNote: '三更，渡口。问老艄公要那本账。', bossErr: '三更后 · 渡口会老艄公',
     boss: { sp: 'shao', minion: 'ni', down: '篙沉船散', T: { hp: 820, speed: 27, dmg: 17, r: 12 } },
-    A: { who: '李嫂', sp: 'li', lines: ['阿烬，初五是小满的忌日。', '给他扎一盏河灯吧。要莲花的。'], want: { hd: 1 }, pay: 32 },
-    B: { who: '米铺掌柜', sp: 'mi', lines: ['三盏河灯。往年是七盏，今年手头紧。', '……别问为什么。我爹定的规矩。'], want: { hd: 3 }, pay: 72 } },
+    A: { who: '李嫂', sp: 'li', lines: ['阿烬，初五是小满的忌日。', '给他扎一盏河灯吧。要莲花的。'], again: ['小满的河灯，还差着呢。要莲花的。', '忌日不等人，阿烬。'], want: { hd: 1 }, pay: 32 },
+    B: { who: '米铺掌柜', sp: 'mi', lines: ['三盏河灯。往年是七盏，今年手头紧。', '……别问为什么。我爹定的规矩。'], again: ['三盏河灯，还没好？我等着。', '规矩不能断在我手上。三盏。'], want: { hd: 3 }, pay: 72 } },
   3: { id: 'c3', name: '嫁衣', place: 'loft', npc: { sp: 'ya', dx: -14, dy: 16 }, npcNote: '绣楼在西北，过了老槐树一直走。', npcErr: '去旧绣楼开那把锁',
     bossNote: '三更，绣楼。取那半件嫁衣。', bossErr: '三更后 · 绣楼会纸喜娘',
     boss: { sp: 'xiniang', minion: 'ya', down: '红妆成灰', T: { hp: 1050, speed: 31, dmg: 18, r: 12 } },
-    A: { who: '绣娘', sp: 'xiu', lines: ['阿烬，敲窗的不是风。', '她隔着窗纸说了一夜，只有四个字：“还差半件。”', '给我扎一件纸嫁衣。我烧给她，求她别来了。'], want: { jy: 1 }, pay: 50 },
-    B: { who: '王婆', sp: 'wang', lines: ['一件纸嫁衣，两把香烛。', '别问烧给谁。婆婆欠她的。'], want: { jy: 1, xz: 2 }, pay: 64 } },
+    A: { who: '绣娘', sp: 'xiu', lines: ['阿烬，敲窗的不是风。', '她隔着窗纸说了一夜，只有四个字：“还差半件。”', '给我扎一件纸嫁衣。我烧给她，求她别来了。'], again: ['她昨夜又来敲窗了。那件纸嫁衣……', '我一夜没合眼。嫁衣，求你了。'], want: { jy: 1 }, pay: 50 },
+    B: { who: '王婆', sp: 'wang', lines: ['一件纸嫁衣，两把香烛。', '别问烧给谁。婆婆欠她的。'], again: ['婆婆要的嫁衣和香烛，备好了吗？', '不急，孩子。欠了三十年，不差这一天。'], want: { jy: 1, xz: 2 }, pay: 64 } },
   4: { id: 'c4', name: '鬼戏', place: 'stage', npc: { sp: 'xi', dx: 0, dy: 26 }, npcNote: '戏台在西南。找那个还在唱的。', npcErr: '去老戏台听一句戏',
     bossNote: '三更，戏台。婚书在戏箱里。', bossErr: '三更后 · 戏台会无脸班主',
     boss: { sp: 'ban', minion: 'xi', down: '曲终人散', T: { hp: 1300, speed: 30, dmg: 20, r: 13 } },
-    A: { who: '私塾先生', sp: 'shu', lines: ['十二是先父的忌日。', '劳烦扎两个纸人。他生前……最怕冷清。'], want: { zr: 2 }, pay: 66 },
-    B: { who: '张屠户', sp: 'tu', lines: ['一个纸人，两把香烛。', '给我爹。他抬了一辈子轿，就那一趟不肯提。'], want: { zr: 1, xz: 2 }, pay: 70 } },
+    A: { who: '私塾先生', sp: 'shu', lines: ['十二是先父的忌日。', '劳烦扎两个纸人。他生前……最怕冷清。'], again: ['两个纸人，劳烦了。先父的忌日不等人。', '他怕冷清。两个，一个都不能少。'], want: { zr: 2 }, pay: 66 },
+    B: { who: '张屠户', sp: 'tu', lines: ['一个纸人，两把香烛。', '给我爹。他抬了一辈子轿，就那一趟不肯提。'], again: ['纸人和香烛，我爹还等着。', '我爹昨夜又托梦了。你快些。'], want: { zr: 1, xz: 2 }, pay: 70 } },
   5: { id: 'c5', name: '喜堂', place: 'hall', npc: { key: 'master', dx: 0, dy: 4 }, npcNote: '正南，过了乱葬岗的界碑还要走。师父在那儿。', npcErr: '去乱葬岗深处找师父',
     bossNote: '三更，喜堂。门一开就拦住它。', bossErr: '三更后 · 喜堂拦住纸新郎',
-    boss: { sp: 'lang', minion: 'jiao', down: '纸灰落地', T: { hp: 1600, speed: 34, dmg: 22, r: 13 } },
-    A: { who: '庙祝', sp: 'zhu', lines: ['路是我封的。', '要我揭符，先把法事备齐：纸人一个，灯笼两盏，香烛两把。'], want: { zr: 1, dl: 2, xz: 2 }, pay: 40 },
-    B: { who: '货郎', sp: 'huo', lines: ['阿烬，听说你明晚要去乱葬岗？', '我不在那本账上，可我有脚。给我一盏灯笼，算我一个。'], want: { dl: 1 }, pay: 12 } }
+    boss: { sp: 'lang', minion: 'jiao', down: '纸灰落地', pack: 3, T: { hp: 1150, speed: 34, dmg: 22, r: 13 } },
+    A: { who: '庙祝', sp: 'zhu', lines: ['路是我封的。', '要我揭符，先把法事备齐：纸人一个，灯笼两盏，香烛两把。'], again: ['法事的东西不齐，那道符我揭不了。', '纸人一个，灯笼两盏，香烛两把。一样不能少。'], want: { zr: 1, dl: 2, xz: 2 }, pay: 40 },
+    B: { who: '货郎', sp: 'huo', lines: ['阿烬，听说你明晚要去乱葬岗？', '我不在那本账上，可我有脚。给我一盏灯笼，算我一个。'], again: ['那盏灯笼，可别忘了我的。', '我担子都收了，就等这盏灯。'], want: { dl: 1 }, pay: 12 } }
 };
 // what 老周 says in the morning, once for each turn of the story. [who, line]; who 'z!'/'a!' is an emote, '~' a pause
 const ZL = {
@@ -4012,6 +4023,7 @@ async function chapZhou(z) {
   await play(ZL[k], { z, a: AJ });
   if (k === '50') music('');
 }
+const AGAIN1 = { horse: ['阿烬，小满的纸马……我还等着。', '不急。只是他昨夜又在河边哭了。'], temple: ['东西还没备齐？', '备齐了，我才开口。'] };
 // story customers of the running chapter, then at most one family with an unpaid order of the heart
 function chapCustomers(list) {
   const c = chap(), C = CHAPS[c], f = SAVE.flags;
@@ -4020,7 +4032,13 @@ function chapCustomers(list) {
     else if (f[C.id + 'n'] && !f[C.id + 'b']) list.push(Object.assign({ flag: C.id + 'b', scene: C.id + 'b', story: true }, C.B));
   }
   const open = Object.keys(HEARTS).filter(k => f[HEARTS[k].after] && !SAVE.heart[k] && !list.some(x => x.sp === HEARTS[k].sp));
-  for (const k of open.slice(0, c === 6 ? 3 - list.length : 1)) { const H = HEARTS[k]; list.push({ who: H.who, sp: H.sp, lines: H.lines, want: H.want, pay: 0, heart: k, scene: 'heart', story: true }); }
+  for (const k of open.slice(0, c === 6 ? 3 - list.length : 1)) { const H = HEARTS[k]; list.push({ who: H.who, sp: H.sp, lines: H.lines, again: H.again, want: H.want, pay: 0, heart: k, scene: 'heart', story: true }); }
+  // an order that was not filled yesterday: they come back, but with one short line, not the whole speech again
+  for (const c of list) {
+    const k = c.heart ? 'h_' + c.heart : c.flag; if (!k) continue;
+    const n = SAVE.asked[k] || 0, ag = [].concat(c.again || AGAIN1[k] || []); SAVE.asked[k] = n + 1; delete c.again;
+    if (n && ag.length) c.lines = [ag[(n - 1) % ag.length]];
+  }
 }
 function bookHtml() {
   const f = SAVE.flags;
@@ -4034,7 +4052,7 @@ function bookHtml() {
 function spawnBoss(g, n, x, y) {
   const B = CHAPS[n].boss, k = Math.max(.4, 1 - .15 * (SAVE.bossFail[n] || 0));   // every lost fight leaves it weaker: nobody stays stuck
   addEnemy(g, 'boss', x, y); const e = g.enemies[g.enemies.length - 1];
-  e.T = Object.assign({}, ETYPE.boss, B.T); e.hp = e.maxhp = B.T.hp * k; e.r = e.T.r; e.spr = B.sp; e.chap = n; e.minion = B.minion;
+  e.T = Object.assign({}, ETYPE.boss, B.T); e.hp = e.maxhp = B.T.hp * k; e.r = e.T.r; e.spr = B.sp; e.chap = n; e.minion = B.minion; e.pack = B.pack || 5;
   g.bossT = 0; g.bossDone = 1; g.chBoss = n; return e;
 }
 function chapBossDown(g, e) {
