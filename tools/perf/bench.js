@@ -23,7 +23,9 @@ async function chrome(mode, url, w, h, dpr) {
   const send = (method, params = {}) => new Promise(r => { pend.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
   const ev = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'eval'); return r.result.result.value; };
   await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile: false });
-  await send('Page.navigate', { url }); await wait(1500);
+  await send('Page.navigate', { url });
+  for (let i = 0; i < 100; i++) { await wait(150); if (await ev(`typeof __t === 'function' && document.readyState === 'complete'`).catch(() => false)) break; }
+  await wait(500);
   return { ev, T: c => ev('__t(' + JSON.stringify(c) + ')'), logs, close: async () => { await send('Browser.close').catch(() => {}); await wait(700); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {} } };
 }
 const SETUP = {
