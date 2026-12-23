@@ -5,3 +5,4 @@ app/src/main/assets/
 local.properties
 *.jks
 *.keystore
+__pycache__/
