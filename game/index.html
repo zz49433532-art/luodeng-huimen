@@ -6,13 +6,18 @@
 <title>落灯：回门</title>
 <meta name="claude:search" content="《落灯：回门》（原名落灯镇）是一款中国风暗黑水墨叙事肉鸽（Roguelite）网页游戏的试玩版，故事发生在落灯镇。鬼月里师父失踪，学徒阿烬白天经营纸扎铺、给客人扎纸元宝纸灯笼纸马，夜里提灯巡夜打鬼捡材料。剧情全部由游戏里的角色演出来：老周、李嫂、小满、庙祝、红衣新娘各有像素造型，场景里的人物、怪物、纸扎铺和乱葬岗都是水墨手绘，说话时会出现人物半身像，人物图鉴里可以看十三张水墨立绘。夜晚是幸存者类自动攻击玩法，带提灯光照。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700&display=swap" rel="stylesheet">
 <style>
+/* v20: the two hand-written fonts travel with the game (art/fonts, SIL OFL, cut down by tools/font/subset.py), so they also show offline */
+@font-face{font-family:"Luodeng Kai";src:url(art/fonts/kai.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Ma Shan Zheng";src:url(art/fonts/brush.woff2) format("woff2");font-display:swap}
 :root{
   --ink:#07090f; --panel:rgba(9,11,19,.88); --line:#4a3a25; --gold:#d8b25a; --paper:#e6e2d3;
   --dim:#9a937f; --red:#b5362c; --soul:#6fc3ff;
   --ui:"Noto Serif SC","Songti SC","SimSun","PingFang SC","Microsoft YaHei",serif;
-  --brush:"Ma Shan Zheng","Noto Serif SC","Kaiti SC","KaiTi","STKaiti",serif;
+  --brush:"Ma Shan Zheng","Luodeng Kai","Noto Serif SC","Kaiti SC","KaiTi","STKaiti",serif;
+  --talk:"Luodeng Kai","Kaiti SC","KaiTi","STKaiti","Noto Serif SC",serif;
+  --ink-long:url(art/ui_ink.webp) 60 380 60 220 fill; --ink-dab:url(art/ui_blot.webp) 56 120 56 100 fill;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;color:var(--paper);font-family:var(--ui);
@@ -406,6 +411,56 @@ body.filming .cornbtn,body.filming #helpBtn{display:none}
 .ecard:not(.on) .etext{color:#a9a393}
 .ecard .etext b{display:block;font-weight:500;font-size:12px;color:#8d8672;margin-bottom:1px}
 .ecard .sbtn{align-self:flex-start;margin-top:2px}
+/* v20: everything anyone says is written on a stroke of ink: no box, no frame, dry brush at both ends, name and words on one line.
+   border-image keeps the ends of the stroke in shape and lets the middle grow with the text. Pictures: tools/ink/make_ink.py */
+#lines{position:absolute;left:0;right:0;bottom:max(50px,8vh);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+.bubble{background:none;border:1px solid transparent;border-image:var(--ink-dab)/.8em 1.5em .8em 1.25em;box-shadow:none;margin:0;padding:.55em 1.35em .6em 1.2em;
+  max-width:min(20em,78vw);font-family:var(--talk);font-size:clamp(17px,6px + .75vw,26px);line-height:1.45;font-weight:400;color:#f3ead6;text-shadow:0 1px 2px #000,0 0 5px rgba(0,0,0,.7);animation:inkin .22s ease-out}
+.bubble b{display:inline;font-family:inherit;font-size:1em;line-height:inherit;letter-spacing:.04em;margin:0 .9em 0 0;color:#ecd6a0;white-space:nowrap}
+.bubble b.gh{color:#ffab9c}
+.bubble .fx{color:#e6c67c}
+.bubble:after,.bubble.tut:after{display:none;left:18%;right:18%;top:auto;bottom:.18em;width:auto;height:2px;margin:0;border:0;transform:none;background:linear-gradient(90deg,transparent,var(--gold) 18%,var(--gold) 70%,transparent)}
+.bubble.tut:after,.bubble.want.ok:after{display:block}
+.bubble.want,.bubble.want.ok{padding:.4em 1.1em .5em 1em;font-size:16px;font-weight:400;border:1px solid transparent;border-image:var(--ink-dab)/.7em 1.3em .7em 1.1em;box-shadow:none}
+.bubble.line{position:relative;display:flex;align-items:baseline;max-width:min(94vw,44em);padding:.74em 3.3em .84em 2.6em;border-image:var(--ink-long)/.95em 6.6em .95em 4em/0 1.6em 0 1.1em;font-size:clamp(19px,8px + 1.2vw,34px);line-height:1.5}
+.bubble.line b{flex:none;margin-right:1.3em}
+.bubble.talk.wait span:after{display:none}
+.bubble.line.wait:after{content:"▾";display:block;left:auto;right:1.7em;bottom:1em;height:auto;background:none;font-size:.75em;line-height:1;color:var(--gold);animation:blink 1s steps(2) infinite}
+@keyframes inkin{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@media (prefers-reduced-motion:reduce){.bubble{animation:none}}
+@media (max-width:560px){.bubble.line{display:block;padding:.7em 1.7em .84em 1.4em;border-image-width:.95em 3.6em .95em 2.6em;border-image-outset:0 .5em 0 .4em}.bubble.line b{margin-right:.9em}}
+@media (max-aspect-ratio:3/4){#lines{bottom:43vh}#cutTip{bottom:52px}}   /* upright phones: the room ends half way down, the stroke lies across its floor */
+#cutTip{font-family:var(--talk);font-size:14px}
+#skipBtn{font-family:var(--brush);font-size:18px;line-height:1.2;color:#ecd6a0;background:none;border:1px solid transparent;border-image:var(--ink-dab)/.7em 1.4em .7em 1.2em;padding:9px 22px 11px 20px;text-shadow:0 1px 2px #000}
+#skipBtn:hover{color:#fff3cf}
+#caption{left:50%;right:auto;width:max-content;max-width:94vw;transform:translateX(-50%);color:#f3ead6;padding:.42em 2.5em .48em 1.9em;border:1px solid transparent;border-image:var(--ink-long)/.7em 4.2em .7em 2.5em;text-wrap:balance}
+@media (max-width:560px){#caption{padding:.42em 1.2em .48em 1em;border-image-width:.7em 2.6em .7em 1.6em}}
+/* a customer's order: what they say, what they want, and the answers to pick, all on one stroke */
+#pop.ask{width:460px;background:radial-gradient(closest-side,rgba(9,8,8,.75) 72%,rgba(9,8,8,0));border:1px solid transparent;border-image:var(--ink-dab)/38px 56px 38px 46px;box-shadow:none;padding:22px 40px 22px 34px;font-family:var(--talk);color:#f3ead6;text-shadow:0 1px 2px #000}
+#pop.ask.tail:after{display:none}
+#pop.ask .pophead{position:absolute;right:26px;top:16px;z-index:1;border:0;padding:0;margin:0}
+#pop.ask #popTitle{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#pop.ask #popClose{border-color:transparent;font-size:26px}
+#pop.ask .who{align-items:flex-start;margin-bottom:6px;padding-right:26px}
+#pop.ask .who .rsub{font-size:18px;line-height:1.5;color:#f3ead6;text-wrap:pretty}
+#pop.ask .who b{font-weight:400;color:#ecd6a0;margin-right:.9em;white-space:nowrap}
+#pop.ask .who em{font-style:normal;font-size:12px;color:#f6e7c8;background:var(--red);padding:1px 5px;margin:0 .9em 0 -.5em;vertical-align:2px}
+#pop.ask .want1{font-size:16px;font-weight:400}
+#pop.ask .want1 .have,#pop.ask .payline .lack{font-size:14px}
+#pop.ask .payline{font-size:15px;border-top-color:rgba(216,178,90,.28)}
+#pop.ask .sbtn{position:relative;font-family:var(--brush);font-size:21px;line-height:1.2;color:#ecd6a0;background:none;border:1px solid transparent;border-image:var(--ink-dab)/.6em 1.3em .6em 1.1em;padding:8px 22px 12px 20px;text-shadow:0 1px 2px #000}
+#pop.ask .sbtn:after{content:"";position:absolute;left:16%;right:16%;bottom:6px;height:2px;background:linear-gradient(90deg,transparent,var(--gold) 15%,var(--gold) 75%,transparent)}
+#pop.ask .sbtn.pri:not(:disabled){color:#ffe9b0}
+#pop.ask .sbtn:hover:not(:disabled){color:#fff8e2;background:none}
+#pop.ask .sbtn:disabled{opacity:.4}
+@media (max-width:699px){#pop.ask{width:auto;padding:18px 30px 58px 26px;border-width:1px}}
+@media (max-height:480px){#pop.ask{padding:14px 40px 14px 34px}#pop.ask .who .rsub{font-size:17px;line-height:1.4}#pop.ask .want1{padding:1px 0}#pop.ask .acts{margin-top:4px}}
+/* the same stroke for the voices in the comic pages */
+.cbal,.cbal.red{color:#f3ead6;background:none;border:1px solid transparent;border-radius:0;border-image:var(--ink-dab)/.8em 1.5em .8em 1.25em;box-shadow:none;font-family:var(--talk);font-size:clamp(13px,2.5cqw,25px);line-height:1.4;padding:.5em 1.35em .58em 1.2em;width:max-content;max-width:92%;text-shadow:0 1px 2px #000}
+.cbal b,.cbal.red b{display:inline;font-family:inherit;font-size:1em;line-height:inherit;letter-spacing:.04em;margin-right:.8em;color:#ecd6a0;white-space:nowrap}
+.cbal:after,.cbal.red:after{display:none}
+.cbal.red,.cbal.red b{color:#ffb4a6}
+@media (max-aspect-ratio:1/1){.cbal,.cbal.red{font-size:clamp(13px,3.8cqw,22px)}}
 </style>
 </head>
 <body>
@@ -433,6 +488,7 @@ body.filming .cornbtn,body.filming #helpBtn{display:none}
   <button id="near" type="button"><span class="key">F</span><span id="nearTxt"></span></button>
   <div id="portrait"><img id="portraitImg" alt=""></div>
   <div id="bubbles"></div>
+  <div id="lines"></div>
   <div id="fade"></div>
   <div id="fps"></div>
   <div id="comic"></div>
@@ -2018,16 +2074,23 @@ function endSay(e) {
   if (e.block && !CS.says.some(s => s.block)) hidePortrait();
   if (e.res) e.res();
 }
+// spoken words go in quotation marks; quotes already inside a line become single ones, and an effect note stays outside
+function quote(h) {
+  const i = h.indexOf('<span class="fx">'), t = i < 0 ? h : h.slice(0, i);
+  return !t.trim() || /^“[^“”]*”$/.test(t) ? h : '“' + t.replace(/“/g, '‘').replace(/”/g, '’') + '”' + (i < 0 ? '' : h.slice(i));
+}
 function clearBubble(a) { for (const e of CS.says.slice()) if (e.a === a) endSay(e); }
 function bubble(a, html, o) {
   clearBubble(a);
   const el = document.createElement('div'), C = a.key ? CH[a.key] : null, nm = o.name !== undefined ? o.name : (C && C.name);
-  el.className = 'bubble' + (o.cls ? ' ' + o.cls : '');
+  // a line of a scene lies on the long stroke at the foot of the screen; passing remarks and orders stay over the speaker's head
+  el.className = 'bubble' + (o.cls ? ' ' + o.cls : '') + (o.block ? ' line' : '');
+  if (o.cls !== 'want') html = quote(html);
   // spoken lines appear one character at a time; the bubble keeps its full size from the start
   const type = o.cls !== 'want' && !CS.auto && !CS.skip && !o.instant;
   const body = type ? html.replace(/(<[^>]+>)|([^<])/g, (m, tag, ch) => tag || '<i class="ch">' + ch + '</i>') : html;
-  el.innerHTML = (nm && !o.noName ? '<b style="color:' + ((o.name === undefined && C && C.col) || '#ff6a5a') + '">' + nm + '</b>' : '') + '<span>' + body + '</span>';
-  $('bubbles').appendChild(el);
+  el.innerHTML = (nm && !o.noName ? '<b' + (o.name === undefined && C ? '' : ' class="gh"') + '>' + nm + '</b>' : '') + '<span>' + body + '</span>';
+  $(o.block ? 'lines' : 'bubbles').appendChild(el);
   const e = { a, el, t: 0, auto: o.auto || 0, block: !!o.block, res: o.res || null, w: 0, h: 0, ch: type ? Array.from(el.querySelectorAll('.ch')) : null, shown: 0, acc: 0 };
   CS.says.push(e); if (e.block) showPortrait(a); return e;
 }
@@ -2100,7 +2163,7 @@ function csUpdate(dt) {
     e.t += dt;
     if (e.ch && e.shown < e.ch.length) {
       e.acc += dt * 26; let said = false;
-      while (e.acc >= 1 && e.shown < e.ch.length) { const c = e.ch[e.shown++]; c.classList.add('on'); e.acc -= /[，。！？…、]/.test(c.textContent) ? 4 : 1; if (/[^\s，。！？…、—·]/.test(c.textContent)) said = true; }
+      while (e.acc >= 1 && e.shown < e.ch.length) { const c = e.ch[e.shown++]; c.classList.add('on'); e.acc -= /[，。！？…、]/.test(c.textContent) ? 4 : 1; if (/[^\s，。！？…、—·“”‘’]/.test(c.textContent)) said = true; }
       if (said && e.shown % 2 === 0) sfx('talk', e.a.key);
     }
     if (e.auto && e.t >= e.auto) endSay(e);
@@ -2110,6 +2173,7 @@ function placeBubbles() {
   if (CS.fadeShown !== CS.fadeV) { CS.fadeShown = CS.fadeV; $('fade').style.opacity = CS.fadeV; }
   const maxX = SCENE === 'shop' && !CS.on && innerWidth >= 900 ? shopArea().w : innerWidth;
   for (const e of CS.says) {
+    if (e.block) continue;   // the page lays these out itself
     const a = e.a; if (!e.w) { e.w = e.el.offsetWidth; e.h = e.el.offsetHeight; }
     const hgt = a._h || 22, x = (a.x - CAMX) * SC;
     let y = (a.y - (a.z || 0) - CAMY - hgt - (a.emote ? 15 : 4)) * SC;
@@ -2309,7 +2373,7 @@ function popHtml() {
   if (k === 'book') return bookHtml();
   if (k === 'cust') {
     const c = SAVE.cust[POP.i], ok = canDeliver(c);
-    return '<div class="who"><span class="face pf"><img alt="" src="art/' + c.sp + '_b.webp"></span><div class="rmain"><div class="rsub">“' + c.lines[0] + '”</div></div></div>' +
+    return '<div class="who"><span class="face pf"><img alt="" src="art/' + c.sp + '_b.webp"></span><div class="rmain"><div class="rsub"><b>' + c.who + '</b>' + (c.story ? '<em>要紧</em>' : '') + quote(c.lines[0]) + '</div></div></div>' +
       '<div class="wants">' + Object.keys(c.want).map(g => '<div class="want1">' + img(sprIcon('g_' + g)) + GOODS[g].name + ' ×' + c.want[g] +
         '<span class="have' + (SAVE.goods[g] >= c.want[g] ? ' ok' : '') + '">货架上有 ' + SAVE.goods[g] + '</span></div>').join('') + '</div>' +
       '<div class="payline">' + (c.heart ? '这一单不收钱' : img(sprIcon('coin')) + '付 <b>' + c.pay + '</b> 文') + (ok ? '' : '<span class="lack">还差 ' + lackHtml(c) + '</span>') + '</div>' +
@@ -2367,6 +2431,7 @@ function renderPop() {
   if (POP.kind === 'cust') { const c = SAVE.cust && SAVE.cust[POP.i]; if (!c || c.done || !custA[POP.i]) return closePop(); }
   const act = document.activeElement, key = act && act.closest && act.closest('#pop') && act.dataset.act ? '[data-act="' + act.dataset.act + '"]' + (act.dataset.id ? '[data-id="' + act.dataset.id + '"]' : '') : '';
   const c = POP.kind === 'cust' ? SAVE.cust[POP.i] : null;
+  $('pop').classList.toggle('ask', !!c);
   $('popTitle').innerHTML = c ? c.who + (c.story ? '<em>要紧</em>' : '') : POP.kind === 'help' ? '设置 · 怎么玩' : POP.kind === 'book' ? '聘礼账本' : SPOT[POP.kind].name;
   $('popBody').innerHTML = popHtml(); placePop();
   if (key) { const b = $('popBody').querySelector(key); (b && !b.disabled ? b : $('pop')).focus(); }
@@ -2476,8 +2541,8 @@ function placeSpots() {
     b.classList.toggle('hot', !!((HOVER && HOVER.kind === b.dataset.spot) || (POP && POP.kind === b.dataset.spot)));
     const nr = !!(NEAR && !POP && !CS.on && NEAR.kind === b.dataset.spot); if (b._nr !== nr) { b._nr = nr; b.classList.toggle('near', nr); b._w = 0; b._k = ''; }
   }
-  const pa = POP && POP.kind === 'cust' ? custA[POP.i] : null;   // the open order stands in for that customer's small want bubble
-  for (const e of CS.says) if (e.el.classList.contains('want')) { const v = e.a === pa ? 'hidden' : ''; if (e.el.style.visibility !== v) e.el.style.visibility = v; }
+  const pa = POP && POP.kind === 'cust' ? custA[POP.i] : null;   // the open order stands in for that customer's small want bubble; its ink is not quite solid, so where it hangs over the room the others step back too
+  for (const e of CS.says) if (e.el.classList.contains('want')) { const v = pa && (e.a === pa || innerWidth >= 700) ? 'hidden' : ''; if (e.el.style.visibility !== v) e.el.style.visibility = v; }
 }
 function renderPanel() {
   if (!SAVE.cust) return;
@@ -2872,7 +2937,7 @@ function comicPage(pg, first) {
       const b = document.createElement('div'), C = CH[who], red = who === 'sedan' || who.slice(0, 4) === 'red:';   // who: a cast key, 'sedan', 'red:<label>' or a plain label
       b.className = 'cbal' + (red ? ' red' : '') + (/r/.test(tail) ? ' r' : '') + (/u/.test(tail) ? ' u' : '');   // r = tail on the right, u = tail on top (speaker above the balloon)
       b.style.cssText = '--x:' + x + '%;--y:' + y + '%;--px:' + (px == null ? x : px) + '%;--py:' + (py == null ? y : py) + '%';   // px, py: where it sits on an upright phone
-      b.innerHTML = '<b>' + (C ? C.name : who === 'sedan' ? '轿子里' : who.replace(/^red:/, '')) + '</b>' + Array.from(line).map((ch, n) => '<i style="--i:' + n + '">' + ch + '</i>').join('');
+      b.innerHTML = '<b>' + (C ? C.name : who === 'sedan' ? '轿子里' : who.replace(/^red:/, '')) + '</b>' + Array.from(line = quote(line)).map((ch, n) => '<i style="--i:' + n + '">' + ch + '</i>').join('');
       d.appendChild(b); return { el: b, n: line.length, who: red ? 'bride' : who };
     });
     el.appendChild(d); return { el: d, bals, sfx: p.sfx };
@@ -2887,6 +2952,14 @@ async function comic(pages) {
     if (CS.skip) break;
     const P = comicPage(pg, !prev);
     root.insertBefore(P.el, root.firstChild);          // the new page lies under the one being turned
+    for (const p of P.panels) {   // a line that would run off its panel moves back in; one that would cover an earlier line drops below it
+      const put = [], W = p.el.clientWidth - 4, H = p.el.clientHeight - 4;
+      for (const { el: b } of p.bals) {
+        const w = b.offsetWidth, h = b.offsetHeight; let x = Math.max(2, Math.min(W - w, b.offsetLeft)), y = Math.max(2, Math.min(H - h, b.offsetTop));
+        for (const q of put) if (x < q.x + q.w && q.x < x + w && y < q.y + q.h && q.y < y + h) y = q.y + q.h + h <= H ? q.y + q.h : Math.max(2, q.y - h);
+        put.push({ x, y, w, h }); b.style.left = x + 'px'; b.style.top = y + 'px';
+      }
+    }
     if (prev) { sfx('page'); prev.classList.add('out'); const old = prev; await csWait(.7); old.remove(); }
     for (const p of P.panels) {
       if (CS.skip) break;
@@ -3823,7 +3896,7 @@ function txt(s, px, col, brush) {
   if (TX_RS !== RS) { TXC.clear(); TX_RS = RS; }
   const key = s + '|' + px + col + (brush ? 'b' : ''); let e = TXC.get(key); if (e) return e;
   if (TXC.size > 500) TXC.clear();
-  const c = document.createElement('canvas'), f = '700 ' + (px * RS) + 'px ' + (brush ? '"Ma Shan Zheng","Noto Serif SC",serif' : '"Noto Serif SC",serif');
+  const c = document.createElement('canvas'), f = '700 ' + (px * RS) + 'px ' + (brush ? '"Ma Shan Zheng","Luodeng Kai","Noto Serif SC",serif' : '"Noto Serif SC",serif');
   let x = c.getContext('2d'); x.font = f;
   c.width = Math.ceil(x.measureText(s).width + px * RS * .6); c.height = Math.ceil(px * RS * 1.5);
   x = c.getContext('2d'); x.font = f; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
@@ -3837,7 +3910,10 @@ function drawDigits(s, x, y, px, col) {
   let cx = x - w / 2; ctx.imageSmoothingEnabled = true;
   for (let i = 0; i < s.length; i++) { const e = txt(s[i], px, col, false); ctx.drawImage(e.c, cx + e.adv / 2 - e.w / 2, y - e.h / 2, e.w, e.h); cx += e.adv; }
 }
-if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => TXC.clear());
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { TXC.clear(); for (const e of CS.says) e.w = 0; });
+// the dialogue's fonts and strokes are fetched at once, before the first line needs them
+if (document.fonts && document.fonts.load) for (const f of ['"Luodeng Kai"', '"Ma Shan Zheng"']) document.fonts.load('20px ' + f, '灯').catch(() => {});
+for (const k of ['ui_ink', 'ui_blot']) new Image().src = 'art/' + k + '.webp';
 
 /* a way marker: while its target is off the screen, a round badge sits on the screen edge in that direction, with an arrow
    tip and the distance in paces. The 牌坊 always has one (people get lost in the dark); it throbs when it is time to go home. */
