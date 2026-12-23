@@ -27,17 +27,24 @@ async function lines(B, S, v, out) {
   await p.T(`window.__L.sc = 'tables'; __day(3, { horse: true, xiaoman: true }, { zhouDay: 3 }); if (CS.on) skipScene(); 1`); await wait(300);
   await p.T(`clearInterval(window.__drive); genCustomers(); SAVE.arrived = 3; enterShop(); const all = new Set(); for (const k in ZL) for (const [w, t] of ZL[k]) if (w.length === 1) all.add(t); for (const k in GOSSIP) for (const s in GOSSIP[k]) for (const [w, t] of GOSSIP[k][s] || []) all.add(t); for (const n in CHAPS) for (const c of [CHAPS[n].A, CHAPS[n].B]) for (const t of [...c.lines, ...c.again]) all.add(t); for (const k in HEARTS) for (const t of [...HEARTS[k].lines, ...HEARTS[k].again, ...HEARTS[k].done]) all.add(t);
     const z = custA.find(Boolean); for (const t of all) { const e = bubble(z, t, { block: true, name: '私塾先生' }); endSay(e); } window.__tables = all.size; 1`);
+  // a customer speaks and 阿烬 answers before the line is gone (and the order tags are up): no words over other words
+  await p.until('SCENE === "shop" && CAMY < 60');   // the shop's own view, not the last night's
+  const over = JSON.parse(await p.T(`(() => { const bad = []; let n = 0; const ls = []; for (const c of SAVE.cust) for (const t of c.lines) ls.push(t); refreshWants();
+    for (const a of custA.filter(Boolean)) for (const t of ls) { CS.says.filter(e => !e.block && !e.el.classList.contains('want')).forEach(endSay); note(a, t, 60); note(AJ, '这就给您备。', 60); CS.says.forEach(revealAll); CS.says.forEach(e => { e.w = 0; }); placeBubbles(); n++;
+      const R = CS.says.filter(e => !e.block && e.el.isConnected).map(e => [e.el.textContent.slice(0, 20), e.el.getBoundingClientRect()]); 
+      R.forEach(([x, r], i) => { if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) bad.push(['off screen', x, [r.left, r.top, r.right, r.bottom].map(Math.round)]); if (x.startsWith('阿烬') && r.top < $('shopBar').getBoundingClientRect().bottom) bad.push(['on the goods bar', x]); for (let j = 0; j < i; j++) { const q = R[j][1]; if (r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 1 && r.bottom > q.top + 1) bad.push(['over', x, R[j][0]]); } }); }
+    return JSON.stringify({ n, nbad: bad.length, bad: bad.slice(0, 8), scene: SCENE, cut: CS.on, cam: [CAMX, CAMY].map(Math.round), sc: +SC.toFixed(2), aj: [AJ.x, AJ.y].map(Math.round), cust: custA.filter(Boolean).map(a => [a.x, a.y].map(Math.round)) }); })()`));
   // comic pages: each balloon inside its panel, none over another
   const comics = await p.T(`(async () => { const bad = []; let n = 0; const root = $('comic'); root.classList.add('on'); const w0 = csWait, n0 = comicNext; const real = comicOff; comicNext = async () => {}; csWait = async () => {}; 
     comicOff = () => {}; for (const k in COMIC) for (const pg of COMIC[k]) { await comic([pg]); for (const c of root.querySelectorAll('.cpanel')) { const P = c.getBoundingClientRect(), bs = [...c.querySelectorAll('.cbal')].map(b => { b.style.transition = 'none'; b.classList.add('on'); return b; }), R = bs.map(b => ({ x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight })); n += bs.length;
       R.forEach((r, i) => { if (r.x < 0 || r.y < 0 || r.x + r.w > c.clientWidth + 1 || r.y + r.h > c.clientHeight + 1) bad.push([k, 'outside its panel', bs[i].textContent]); if (bs[i].scrollWidth > bs[i].clientWidth + 1) bad.push([k, 'words cut', bs[i].textContent]); for (let j = 0; j < i; j++) { const q = R[j]; if (r.x < q.x + q.w - 2 && q.x < r.x + r.w - 2 && r.y < q.y + q.h - 2 && q.y < r.y + r.h - 2) bad.push([k, 'covers another', bs[i].textContent]); } }); } }
     csWait = w0; comicNext = n0; comicOff = real; comicOff(); return JSON.stringify({ n, bad }); })()`);
   const r = JSON.parse(await p.T(`JSON.stringify({ n: window.__L.n, kinds: window.__L.seen.size, tables: window.__tables, bad: window.__L.bad })`));
-  out.push({ view: v, what: 'lines', measured: r.n, different: r.kinds, tables: r.tables, comic: JSON.parse(comics), silent: Object.keys(per).filter(k => !per[k]), bad: r.bad.slice(0, 12), nbad: r.bad.length, errors: p.errors });
+  out.push({ view: v, what: 'lines', measured: r.n, different: r.kinds, tables: r.tables, comic: JSON.parse(comics), together: over, silent: Object.keys(per).filter(k => !per[k]), bad: r.bad.slice(0, 12), nbad: r.bad.length, errors: p.errors });
   await p.close();
 }
 async function flow(B, S, v, out) {
-  const p = await B.page(S.url + 'index.html#test', VIEWS[v], { offline: true }), V = VIEWS[v], log = [], fail = m => log.push('FAIL ' + m), mid = [V.w / 2, V.h * .3], strip = async () => JSON.parse(await p.ev(`JSON.stringify((e => { if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })(document.querySelector('.bubble.line')))`));
+  const p = await B.page(S.url + 'index.html#test', VIEWS[v], { offline: true, fresh: true }), V = VIEWS[v], log = [], fail = m => log.push('FAIL ' + m), mid = [V.w / 2, V.h * .3], strip = async () => JSON.parse(await p.ev(`JSON.stringify((e => { if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })(document.querySelector('.bubble.line')))`));
   await p.tapOn('#startBtn'); await p.until('CS.on');
   let said = 0, first = 0, comicTaps = 0, onStrip = 0; const t0 = Date.now();
   while (await p.T('CS.on') && Date.now() - t0 < 70000) {
@@ -79,6 +86,6 @@ async function flow(B, S, v, out) {
   const S = await serve(path.resolve(GAME)), out = [], jobs = []; for (const v of ONLYV.split(',')) for (const w of WHAT.split(',')) jobs.push([w, v]);
   const worker = async () => { const B = await browser(EXE); for (let j; (j = jobs.shift());) try { await (j[0] === 'lines' ? lines : flow)(B, S, j[1], out); } catch (e) { out.push({ view: j[1], what: j[0], crash: String(e.message).slice(0, 400) }); } await B.close(); };
   await Promise.all([worker(), worker(), worker()]);
-  let bad = S.missing.length; for (const o of out) { console.log(JSON.stringify(o)); if (o.crash || (o.errors && o.errors.length) || o.nbad || (o.comic && o.comic.bad.length) || (o.log && o.log.some(l => /^FAIL/.test(l)))) bad++; }
+  let bad = S.missing.length; for (const o of out) { console.log(JSON.stringify(o)); if (o.crash || (o.errors && o.errors.length) || o.nbad || (o.comic && o.comic.bad.length) || (o.together && (o.together.nbad || !o.together.n)) || (o.log && o.log.some(l => /^FAIL/.test(l)))) bad++; }
   if (S.missing.length) console.log('missing files', S.missing); S.close(); console.log(bad ? 'PROBLEMS' : 'ALL GOOD'); process.exit(bad ? 1 : 0);
 })();

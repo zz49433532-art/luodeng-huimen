@@ -38,6 +38,7 @@ async function browser(exe, extra = []) {
     if (o.offline) await send('Network.setBlockedURLs', { urls: ['*fonts.googleapis.com*', '*fonts.gstatic.com*'] });
     await send('Emulation.setDeviceMetricsOverride', { width: view.w, height: view.h, deviceScaleFactor: view.dpr, mobile: view.touch });
     if (view.touch) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    if (o.fresh) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'localStorage.clear()' });   // a page before this one may have left a save
     await send('Page.navigate', { url });
     for (let i = 0; i < 150; i++) { await wait(100); if (await ev(`typeof __t === 'function' && document.readyState === 'complete'`).catch(() => false)) break; }
     await ev('document.fonts.ready.then(() => 1)');

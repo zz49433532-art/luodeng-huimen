@@ -2171,7 +2171,7 @@ function csUpdate(dt) {
 }
 function placeBubbles() {
   if (CS.fadeShown !== CS.fadeV) { CS.fadeShown = CS.fadeV; $('fade').style.opacity = CS.fadeV; }
-  const maxX = SCENE === 'shop' && !CS.on && innerWidth >= 900 ? shopArea().w : innerWidth;
+  const maxX = SCENE === 'shop' && !CS.on && innerWidth >= 900 ? shopArea().w : innerWidth, put = [];
   for (const e of CS.says) {
     if (e.block) continue;   // the page lays these out itself
     const a = e.a; if (!e.w) { e.w = e.el.offsetWidth; e.h = e.el.offsetHeight; }
@@ -2182,7 +2182,16 @@ function placeBubbles() {
     // the first-day lesson hangs under 阿烬's feet: above his head it covered the tags of the things he is pointing at
     if (e.under === undefined) e.under = e.el.classList.contains('tut');
     if (e.under) y = Math.min(innerHeight - 58, (a.y - CAMY + 3) * SC + 8 + e.h) + 9;
-    e.el.style.transform = 'translate(' + Math.round(cx - e.w / 2) + 'px,' + Math.round(y - e.h - 9) + 'px)';
+    // two people talking at once: the later line goes above the earlier one, or under the speaker's feet when only the goods bar is up there
+    const l = cx - e.w / 2, r = l + e.w, hit = t => put.find(q => l < q.r && r > q.l && t < q.b + 4 && t + e.h + 4 > q.t);
+    let top = y - e.h - 9, q, n = 0;
+    if (!e.under && hit(top)) {
+      const bar = SCENE === 'shop' && !CS.on ? $('shopBar').getBoundingClientRect().bottom : 0;
+      while ((q = hit(top)) && n++ < 9) top = q.t - e.h - 5;
+      if (top < bar + 4) { top = (a.y - CAMY + 3) * SC + 8; n = 0; while ((q = hit(top)) && n++ < 9) top = q.b + 5; const low = innerHeight - e.h - 8; if (top > low) { top = low; n = 0; while ((q = hit(top)) && n++ < 9) top = q.t - e.h - 5; } }
+    }
+    put.push({ l, r, t: top, b: top + e.h });
+    e.el.style.transform = 'translate(' + Math.round(l) + 'px,' + Math.round(top) + 'px)';
     e.el.style.setProperty('--tail', Math.round(Math.max(-e.w / 2 + 14, Math.min(e.w / 2 - 14, x - cx))) + 'px');
   }
 }
