@@ -1597,9 +1597,7 @@ function render() {
   // ground
   const scenery = [];
   if (BG.ground) {
-    if (!BG.pat) BG.pat = ctx.createPattern(BG.ground, 'repeat');
-    const q = 150 / BG.ground.width;
-    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.translate(-camx, -camy); ctx.scale(q, q); ctx.fillStyle = BG.pat; ctx.fillRect(camx / q, camy / q, VW / q + 1, VH / q + 1); ctx.restore();
+    layGround(BG.ground, camx, camy);
     worldGround(camx, camy);
     const T = 44, tx0 = Math.floor((camx - 40) / T), ty0 = Math.floor((camy - 10) / T), tx1 = Math.floor((camx + VW + 40) / T), ty1 = Math.floor((camy + VH + 70) / T);
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
@@ -1911,7 +1909,24 @@ function loadPainted() {
   for (const k of PROPS) get('art/p_' + k + '.webp', im => { PS[k] = { im, sc: 0 }; });
   get('art/aj_walk.webp', im => { WALK.im = im; });
   get('art/bg_shop.webp', im => { BG.shop = im; });
-  get('art/bg_ground.webp', im => { BG.ground = im; BG.pat = null; });
+  get('art/bg_ground.webp', im => { BG.ground = im; });
+}
+// The night's ground is a small painted tile laid over the whole screen. Laying it straight from the picture made the browser shrink the
+// picture again on every frame (about 50 ms at 2560x1440 on a fast PC), so each tile is scaled once for the current RS and laid pixel for pixel.
+const GTILE = { sc: 0, m: new Map() };
+function groundTile(im) {
+  if (GTILE.sc !== RS) { GTILE.sc = RS; GTILE.m.clear(); }
+  let e = GTILE.m.get(im);
+  if (!e) {
+    const c = document.createElement('canvas'); c.width = c.height = Math.max(1, Math.round(150 * RS));   // a tile covers 150 game units
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+    e = { c, pat: ctx.createPattern(c, 'repeat') }; GTILE.m.set(im, e);
+  }
+  return e;
+}
+function layGround(im, camx, camy) {   // keeps the caller's clip and alpha
+  const e = groundTile(im), ox = Math.round(camx * RS), oy = Math.round(camy * RS);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, -ox, -oy); ctx.imageSmoothingEnabled = false; ctx.fillStyle = e.pat; ctx.fillRect(ox, oy, cv.width, cv.height); ctx.restore();
 }
 function painted(k) {
   const s = k && PS[k]; if (!s) return null;
@@ -1951,6 +1966,7 @@ const touch = c => { ctx.drawImage(c, 0, 0, .02, .02); };
 function warmStep() {
   if (SCENE === 'shop' && BG.shop && BG.sc !== RS) { touch(shopBg()); return; }
   if (walkSheet()) { touch(WALK.c); return; }
+  if (SCENE !== 'shop') for (const im of nightGrounds()) if (GTILE.sc !== RS || !GTILE.m.has(im)) { touch(groundTile(im).c); return; }
   for (let n = 0; n < 2 && WARM.length; ) {
     const k = WARM[0]; if (!PS[k]) { if (PS_KEYS.indexOf(k) < 0 && PROPS.indexOf(k) < 0 && V14_CHARS.indexOf(k) < 0 && V14_PROPS.indexOf(k) < 0) WARM.shift(); return; }
     WARM.shift(); if (PS[k].sc === RS) continue;
@@ -3865,13 +3881,14 @@ function wayMarks(g, now) {
    A screen never shows more frames than its own refresh rate, so the hint beside the lists says what this screen does.
    清晰度 is how many canvas pixels are drawn per screen pixel (高 draws more than the screen has and lets the browser smooth it down).
    If the player never picked a level and frames run slow, the game steps down to 低 by itself and remembers that for three days. */
+// (qauto2: drops remembered before v19b came from the slow ground, so they are not honoured any more)
 function qRead() {   // called while the page is still setting up: reads storage itself and uses nothing declared later
   let lv = 'mid', user = false;
   try {
     const v = localStorage.getItem('luodeng-qlv'), old = localStorage.getItem('luodeng-qmode');
     if (v === 'low' || v === 'mid' || v === 'high') { lv = v; user = true; }
     else if (old === 'fast') { lv = 'low'; user = true; } else if (old === 'sharp') { lv = 'high'; user = true; }
-    else { const o = JSON.parse(localStorage.getItem('luodeng-qauto') || 'null'); if (o && Date.now() - o.t < 3 * 864e5) lv = 'low'; }
+    else { const o = JSON.parse(localStorage.getItem('luodeng-qauto2') || 'null'); if (o && Date.now() - o.t < 3 * 864e5) lv = 'low'; }
   } catch (e) {}
   return { lv, user };
 }
@@ -3926,8 +3943,8 @@ function setQ(lv, auto) {
   QLVL = lv === 'low' || lv === 'high' ? lv : 'mid'; LOWFX = QLVL === 'low'; QCAP = qCapOf(QLVL); QPIX = qPix(QLVL);
   try {
     localStorage.removeItem('luodeng-qmode'); localStorage.removeItem('luodeng-q');
-    if (auto) localStorage.setItem('luodeng-qauto', JSON.stringify({ t: Date.now() }));
-    else { QUSER = true; localStorage.setItem('luodeng-qlv', QLVL); localStorage.removeItem('luodeng-qauto'); }
+    if (auto) localStorage.setItem('luodeng-qauto2', JSON.stringify({ t: Date.now() }));
+    else { QUSER = true; localStorage.setItem('luodeng-qlv', QLVL); localStorage.removeItem('luodeng-qauto2'); }
   } catch (e) { if (!auto) QUSER = true; }
   QBAD = 0; QN = QSUM = 0; QHOLD = 90; resize(); setBtns();
 }
@@ -3982,16 +3999,16 @@ function roads() {
   }
   return ROADS;
 }
+// every ground tonight can show, so warmStep has them ready before the player walks there
+function nightGrounds() { const a = BG.ground ? [BG.ground] : []; for (const k of PLACE_KEYS) { const im = BG[PLACES[k].tile]; if (im && placeOpen(PLACES[k])) a.push(im); } return a; }
 // ground of the places: their own tile, cut to a circle with a feathered rim
 function worldGround(camx, camy) {
   for (const k of PLACE_KEYS) {
     const P = PLACES[k], im = BG[P.tile]; if (!im) continue;
     const cx = P.x - camx, cy = P.y - camy; if (cx < -P.R - 20 || cx > VW + P.R + 20 || cy < -P.R - 20 || cy > VH + P.R + 20) continue;
-    if (!P.pat) P.pat = ctx.createPattern(im, 'repeat');
-    const q = 150 / im.width;
     for (const [dr, al] of [[14, .4], [0, 1]]) {
       ctx.save(); ctx.globalAlpha = al; ctx.beginPath(); ctx.arc(cx, cy, P.R + dr, 0, TAU); ctx.clip();
-      ctx.imageSmoothingEnabled = true; ctx.translate(-camx, -camy); ctx.scale(q, q); ctx.fillStyle = P.pat; ctx.fillRect(camx / q, camy / q, VW / q + 1, VH / q + 1); ctx.restore();
+      layGround(im, camx, camy); ctx.restore();
     }
   }
 }

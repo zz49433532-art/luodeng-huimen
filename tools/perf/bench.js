@@ -2,10 +2,10 @@
 // Runs several shipped versions of the game in a throwaway headless Chrome (GPU on) and measures frame times.
 const { spawn, execFileSync } = require('child_process'); const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const [,, CHROME, REPO, OUT, quick] = process.argv;
-const S = [1707, 960, 1.5], VERS = ['4e4ee85', 'c86b271', 'ba67e68'];
+const S = [1707, 960, 1.5], VERS = ['ba67e68', 'HEAD'];
 // one at a time on purpose: two at once would share the GPU and spoil the numbers
 const RUNS = quick ? [['vsync', 'ba67e68', [1920, 1080, 1], 'night']]
-  : [...VERS.flatMap(v => ['shop', 'night'].map(c => ['free', v, S, c])), ['free', 'ba67e68', [1920, 1080, 1], 'night'], ['free', 'ba67e68', [2560, 1440, 1.5], 'night']];
+  : [...VERS.flatMap(v => ['shop', 'night'].map(c => ['free', v, S, c])), ['free', 'HEAD', [1920, 1080, 1], 'night'], ['free', 'HEAD', [2560, 1440, 1.5], 'night'], ['vsync', 'HEAD', S, 'night']];
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ldbench-'));
 const MIME = { html: 'text/html; charset=utf-8', webp: 'image/webp', mp3: 'audio/mpeg', mp4: 'video/mp4' };
