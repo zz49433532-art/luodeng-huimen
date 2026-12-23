@@ -16,9 +16,9 @@ function serve(root) {
   });
   return new Promise(res => srv.listen(0, '127.0.0.1', () => res({ url: `http://127.0.0.1:${srv.address().port}/`, missing, close: () => srv.close() })));
 }
-async function browser(exe) {
+async function browser(exe, extra = []) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ld-dialog-'));
-  const pr = spawn(exe, ['--headless=new', '--no-first-run', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=0', '--user-data-dir=' + dir, 'about:blank'], { stdio: 'ignore' });
+  const pr = spawn(exe, ['--headless=new', '--no-first-run', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=0', '--user-data-dir=' + dir, ...extra, 'about:blank'], { stdio: 'ignore' });
   let port = 0; for (let i = 0; i < 100 && !port; i++) { await wait(100); try { port = +fs.readFileSync(path.join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch (e) {} }
   if (!port) { pr.kill(); throw new Error('browser did not start'); }
   const base = `http://127.0.0.1:${port}`;
